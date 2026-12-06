@@ -17,7 +17,7 @@
 
 | 方式 | 内容 | 适合 |
 | --- | --- | --- |
-| **[⬇ 下载压缩包（推荐）](https://github.com/shito666/lithophane-studio/releases/latest)** | `透光浮雕工作室.zip`，解压即用，含两个版本 + 测试 | 不想碰 git 的人 |
+| **[⬇ 下载压缩包（推荐）](https://github.com/shito666/lithophane-studio/releases/latest)** | `lithophane-studio-v1.1.0.zip`（1.1 MB，解压得 `lithophane-studio/`，含两个版本 + 测试） | 不想碰 git 的人 |
 | `git clone https://github.com/shito666/lithophane-studio.git` | 完整仓库（含提交历史） | 想改代码 / 提 PR |
 | 直接下单个文件 | [`web/lithophane_studio.html`](web/lithophane_studio.html) | 只想双击试一下网页版 |
 
