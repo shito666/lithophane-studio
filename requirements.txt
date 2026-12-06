@@ -1,0 +1,6 @@
+# 运行 Python 桌面版 / 命令行版所需依赖（标准库自带 tkinter、zipfile、xml）
+numpy>=1.21
+Pillow>=9.0
+
+# 可选：安装 lxml 可以让大模型的 3MF 自检快 5~10 倍（没有也能跑）
+# lxml>=4.9

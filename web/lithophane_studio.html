@@ -1,0 +1,2441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>透光浮雕工作室 · 网页版</title>
+<style>
+  :root{
+    --bg:#14161b; --panel:#1d2028; --panel2:#232733; --line:#2f3440;
+    --fg:#e8eaf0; --muted:#8f96a5; --accent:#3d8bfd; --red:#d32f2f; --green:#2e9e5b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+       font-size:13px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{background:var(--panel);display:flex;align-items:center;gap:8px;
+         padding:10px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  #sizebar{background:var(--panel2);display:flex;align-items:center;gap:10px;
+           padding:8px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  #sizebar .lbl{font-weight:700;font-size:12px;white-space:nowrap}
+  #sizebar .sub{color:var(--muted);font-size:11px;white-space:nowrap}
+  #sizebar input[type=range]{flex:1;min-width:140px}
+  #sizeVal{color:var(--accent);font-weight:700;font-size:12px;white-space:nowrap}
+  header .title{font-size:16px;font-weight:700;margin-right:auto}
+  header .title small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+  button{font-family:inherit;font-size:13px;border:0;border-radius:6px;padding:8px 14px;
+         background:var(--panel2);color:var(--fg);cursor:pointer;white-space:nowrap}
+  button:hover{filter:brightness(1.18)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.primary{background:#2b6cb0;font-weight:700}
+  button.red{background:var(--red);color:#fff;font-weight:700}
+  button.green{background:var(--green);color:#fff;font-weight:700;font-size:14px;padding:10px 22px}
+  main{flex:1 1 auto;display:flex;min-height:0}
+  #panel{width:360px;flex:0 0 auto;overflow-y:auto;padding:10px 14px 30px;border-right:1px solid var(--line)}
+  #panel h2{font-size:13px;color:var(--accent);margin:12px 0 6px;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .row{margin:9px 0}
+  .row label{display:block;font-size:12px}
+  .row .hint{color:var(--muted);font-size:11px;margin-top:1px;line-height:1.35}
+  .ctrl{display:flex;align-items:center;gap:6px;margin-top:3px}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  input[type=number],input[type=text],select{background:#11131a;color:var(--fg);
+      border:1px solid var(--line);border-radius:5px;padding:4px 6px;font-family:inherit;font-size:12px}
+  input[type=number]{width:74px;text-align:center}
+  input[type=text]{width:100%}
+  select{width:100%}
+  .adv{display:none}
+  .adv.show{display:block}
+  #advHead{display:none;margin-top:16px}
+  #advHead.show{display:block}
+  #advHead .bar{height:2px;background:var(--red)}
+  #advHead .t{color:var(--red);font-weight:700;margin-top:6px}
+  #advHead .d{color:var(--muted);font-size:11px}
+  #stage{flex:1 1 auto;display:flex;flex-direction:column;padding:10px 14px;min-width:0}
+  #modes{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+  #modes button.active{background:var(--accent)}
+  #modes .stat{margin-left:auto;color:var(--muted);font-size:11px}
+  #canvasWrap{flex:1 1 auto;display:flex;align-items:center;justify-content:center;
+      background:#0b0c10;border:1px solid var(--line);border-radius:6px;min-height:0;overflow:hidden}
+  canvas{max-width:100%;max-height:100%;image-rendering:auto}
+  #info{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5}
+  footer{background:var(--panel);border-top:1px solid var(--line);padding:10px 16px;
+         display:flex;align-items:center;gap:14px;flex:0 0 auto}
+  #status{color:var(--muted);font-size:12px;flex:1 1 auto}
+  #bar{width:180px;height:6px;background:#11131a;border-radius:3px;overflow:hidden;display:none}
+  #bar i{display:block;height:100%;width:30%;background:var(--accent);animation:sl 1s infinite linear}
+  @keyframes sl{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+  .ok{color:#5ddc9a}.bad{color:#ff6b6b}
+  #drop{color:var(--muted);text-align:center;padding:40px 10px;font-size:13px;line-height:1.9}
+  /* 选区(局部放大)遮罩窗口 */
+  #cropOverlay{position:fixed;inset:0;background:rgba(6,7,10,.86);display:none;
+      align-items:center;justify-content:center;z-index:50;padding:12px}
+  #cropOverlay.show{display:flex}
+  #cropPanel{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+      padding:12px 14px;display:flex;flex-direction:column;gap:8px;max-width:96vw;max-height:96vh}
+  #cropPanel .t{font-weight:700}
+  #cropPanel .sub{color:var(--muted);font-size:11px;margin-left:8px}
+  #cropPanel .cr{display:flex;align-items:center;gap:6px}
+  #cropPanel .cr .rl{color:var(--muted);font-size:11px}
+  #cropPanel .cr button{padding:4px 10px;font-size:12px}
+  #cropPanel .cr button.active{background:var(--accent);color:#fff}
+  #cropCv{background:#0b0c10;border:1px solid var(--line);border-radius:4px;
+      cursor:crosshair;touch-action:none;max-width:100%}
+  #cropInfo{color:var(--accent);font-weight:700;font-size:12px}
+  #cropPanel .cf{display:flex;align-items:center;gap:8px}
+  #cropPanel .cf .sp{flex:1 1 auto}
+</style>
+</head>
+<body>
+<div id="sizebar">
+  <span class="lbl">整体尺寸</span><span class="sub">等比缩放</span>
+  <input type="range" id="sizeScale" min="10" max="256" step="1" value="100">
+  <span id="sizeVal">长边 100 mm</span>
+</div>
+<header>
+  <div class="title">透光浮雕工作室 <small>Lithophane Studio · 网页版（离线可用）</small></div>
+  <button id="btnLoad">📂 载入图片</button>
+  <button id="btnCrop">✂ 选区（局部放大）</button>
+  <button id="btnReset">⟲ 还原所有设置</button>
+  <button id="btnBest" class="primary">★ 一键匹配最佳设置</button>
+  <button id="btnAdv" class="red">🔴 高级选项 ▾</button>
+</header>
+
+<div id="cropOverlay">
+  <div id="cropPanel">
+    <div><span class="t">✂ 选择浮雕区域</span><span class="sub">在图上拖一个框 → 只把这一块做成浮雕（其余部分不要）；比例按钮可锁定形状</span></div>
+    <div class="cr">
+      <span class="rl">比例</span>
+      <button id="cropR-free" class="active">自由</button>
+      <button id="cropR-1-1">1:1</button>
+      <button id="cropR-4-3">4:3</button>
+      <button id="cropR-3-2">3:2</button>
+      <button id="cropR-16-9">16:9</button>
+    </div>
+    <canvas id="cropCv" width="600" height="400"></canvas>
+    <div id="cropInfo">整张图</div>
+    <div class="cf">
+      <button id="cropFull">整张图（自动铺满）</button>
+      <span class="sp"></span>
+      <button id="cropCancel">取消</button>
+      <button id="cropOk" class="green">确定（用这块区域）</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div id="panel">
+    <h2>基础参数</h2>
+    <div id="basic"></div>
+    <div id="advHead"><div class="bar"></div><div class="t">🔴 高级参数</div>
+      <div class="d">改动这些参数会直接影响打印效果与文件体积</div></div>
+    <div id="advanced"></div>
+  </div>
+
+  <div id="stage">
+    <div id="modes">
+      <button data-mode="solid" class="active">🧊 立体</button>
+      <button data-mode="flat">▦ 平面</button>
+      <button data-mode="backlight">💡 背光</button>
+      <button id="btnView" title="恢复默认视角">⟲ 重置视角</button>
+      <span id="hint" style="color:#8f96a5;font-size:11px;margin-left:6px">左键拖动旋转 · 滚轮缩放 · 双击复位</span>
+      <span class="stat" id="pstat"></span>
+    </div>
+    <div id="canvasWrap">
+      <canvas id="cv" width="600" height="600"></canvas>
+      <div id="drop">载入一张图片开始<br><span style="font-size:12px">支持 JPG / PNG / BMP / WebP，全部在本地处理，不会上传</span></div>
+    </div>
+    <div id="info">等待载入图片…</div>
+  </div>
+</main>
+
+<footer>
+  <button id="btnGen" class="green">🖨 生成并下载 3MF</button>
+  <div id="bar"><i></i></div>
+  <div id="status">就绪</div>
+</footer>
+
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>
+/* ============================================================================
+ *  LITHO-CORE-BEGIN  —— 以下全部是纯计算代码(不碰 DOM), 可被 Node 测试直接加载
+ * ==========================================================================*/
+var LITHO = (function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- 参数表 */
+  var PARAM_SPECS = [
+    {key:'output_mode', label:'输出模式', kind:'choice', basic:true, def:'flat',
+     choices:[['flat','平面'],['curved','曲面'],['circular','圆形'],['cylinder','环形灯罩']],
+     help:'平面=经典直板；曲面=弧面；圆形=圆盘(可开中心孔)；环形灯罩=图片绕一圈的筒形灯罩(光从内部透出)。'},
+    {key:'width_mm', label:'宽度 / 圆盘直径', kind:'float', basic:true, def:100,
+     min:10, max:256, step:1, unit:'mm',
+     help:'最大 256mm(常见打印床 256×256)，曲面模式下指弧长。'},
+    {key:'height_mm', label:'高度', kind:'float', basic:true, def:100,
+     min:10, max:256, step:1, unit:'mm', help:'最大 256mm。'},
+    {key:'px_per_mm', label:'细节密度', kind:'float', basic:true, def:10,
+     min:0.5, max:16, step:0.25, unit:'像素/mm',
+     help:'每毫米采样点数(=网格格子大小)。10 点/mm = 0.1mm 一格，已细过 0.4mm 喷嘴；MakerWorld 约 5.5 点/mm。'},
+    {key:'min_thickness', label:'最薄处厚度', kind:'float', basic:true, def:0.8,
+     min:0.2, max:2.5, step:0.1, unit:'mm', help:'白色/高光区域厚度，FDM 建议 ≥0.6。'},
+    {key:'max_thickness', label:'最厚处厚度', kind:'float', basic:true, def:3.0,
+     min:0.4, max:8, step:0.1, unit:'mm', help:'黑色/暗部厚度，3mm 左右通常最通透。'},
+    {key:'invert', label:'反相(负片)', kind:'bool', basic:true, def:false,
+     help:'勾选后亮处变厚、暗处变薄。'},
+    {key:'fit_mode', label:'图片适配', kind:'choice', basic:true, def:'contain',
+     choices:[['contain','完整适应(留白)'],['cover','裁剪填满'],['stretch','拉伸填满']]},
+
+    {key:'border_mm', label:'平面边框宽度', kind:'float', def:0, min:0, max:20, step:0.5,
+     unit:'mm', help:'外圈固定为「最薄厚度」的边框。'},
+    {key:'brightness', label:'亮度', kind:'float', def:0, min:-100, max:100, step:1},
+    {key:'contrast', label:'对比度', kind:'float', def:0, min:-100, max:100, step:1},
+    {key:'gamma', label:'伽马', kind:'float', def:1, min:0.2, max:3, step:0.05,
+     help:'>1 提亮中间调。'},
+    {key:'blur_px', label:'平滑模糊', kind:'float', def:0, min:0, max:6, step:0.1,
+     unit:'采样像素'},
+    {key:'sharpen', label:'锐化', kind:'float', def:0, min:0, max:2, step:0.05},
+    {key:'rotate_180', label:'旋转 180°', kind:'bool', def:false},
+    {key:'curve_radius_mm', label:'曲面半径', kind:'float', def:80, min:15, max:500, step:1,
+     unit:'mm', help:'越小越弯。'},
+    {key:'curve_angle_deg', label:'曲面张角', kind:'float', def:0, min:0, max:170, step:1,
+     unit:'°', help:'0 = 由宽度和半径自动计算。'},
+    {key:'curve_direction', label:'弯曲方向', kind:'choice', def:'out',
+     choices:[['out','外凸'],['in','内凹']]},
+    {key:'taper', label:'灯罩锥度', kind:'float', def:1, min:0.4, max:1.6, step:0.05,
+     help:'顶部直径 ÷ 底部直径。1=直筒，>1=上大下小(喇叭形灯罩)。'},
+    {key:'hole_mm', label:'圆形中心孔直径', kind:'float', def:0, min:0, max:120, step:1,
+     unit:'mm', help:'0 = 无孔。'},
+    {key:'mesh_precision', label:'坐标精度', kind:'int', def:4, min:2, max:6, unit:'位小数'},
+    {key:'max_triangles', label:'最大三角面数', kind:'int', def:3000000, min:10000,
+     max:6000000, step:10000, help:'超过上限会自动降低采样密度(密度降了切片软件里格子就变粗)。浏览器内存有限，300 万面以上可能较慢。'},
+    {key:'standing', label:'竖立摆放', kind:'bool', def:false,
+     help:'开启后模型直接竖着站在打印床上(和 MakerWorld 一样)，省得在切片软件里再转一次。'},
+    {key:'title', label:'模型标题', kind:'str', def:'透光浮雕'},
+    {key:'light_intensity', label:'背光强度', kind:'float', def:1, min:0.2, max:2, step:0.05},
+    {key:'preview_quality', label:'预览质量', kind:'choice', def:'medium',
+     choices:[['low','低'],['medium','中'],['high','高']]}
+  ];
+  var SPEC = {};
+  PARAM_SPECS.forEach(function (s) { SPEC[s.key] = s; });
+
+  function defaultParams() {
+    var p = {};
+    PARAM_SPECS.forEach(function (s) { p[s.key] = s.def; });
+    return p;
+  }
+  function clampSpec(key, v) {
+    var s = SPEC[key];
+    if (s.kind === 'int') v = Math.round(v);
+    if (s.min !== undefined) v = Math.max(s.min, v);
+    if (s.max !== undefined) v = Math.min(s.max, v);
+    return v;
+  }
+  function normalizeParams(p) {
+    p = Object.assign({}, p);
+    // 第一道防线: 所有数值参数夹到规格表范围内(防止有人绕过界面直接塞非法值)
+    PARAM_SPECS.forEach(function (s) {
+      if (s.kind !== 'float' && s.kind !== 'int') return;
+      var v = Number(p[s.key]);
+      if (!isFinite(v)) v = s.def;
+      v = Math.min(s.max, Math.max(s.min, v));
+      if (s.kind === 'int') v = Math.round(v);
+      p[s.key] = v;
+    });
+    if (p.min_thickness > p.max_thickness) {
+      var t = p.min_thickness; p.min_thickness = p.max_thickness; p.max_thickness = t;
+    }
+    if (p.output_mode === 'circular') {
+      var maxHole = p.width_mm * 0.9;
+      if (p.hole_mm > maxHole) p.hole_mm = Math.round(maxHole * 100) / 100;
+    }
+    if (p.curve_angle_deg > 170) p.curve_angle_deg = 170;
+    return p;
+  }
+  function validateParams(p) {
+    var out = [];
+    if (p.min_thickness > p.max_thickness) out.push('最薄处厚度大于最厚处厚度，已自动交换。');
+    if (p.max_thickness - p.min_thickness < 0.05) out.push('厚度区间几乎为零，浮雕将不可见。');
+    if (p.output_mode === 'circular' && p.hole_mm >= p.width_mm)
+      out.push('中心孔直径必须小于圆盘直径，已忽略中心孔。');
+    return out;
+  }
+  function label(key, v) {
+    var s = SPEC[key];
+    if (s.kind === 'choice') {
+      for (var i = 0; i < s.choices.length; i++) if (s.choices[i][0] === v) return s.choices[i][1];
+    }
+    if (s.kind === 'bool') return v ? '开' : '关';
+    return String(v) + (s.unit || '');
+  }
+
+  /* ------------------------------------- 尺寸自适应 / 等比缩放(顶部滑条) */
+  // 导入图片时把模型尺寸调成和原图一样的比例: 「完整适应」不裁切也不留白,
+  // 「裁剪填满」也不会裁掉画面; 顶部滑条再在保持比例的前提下整体放大/缩小。
+  function sizeLimits() { return {lo:SPEC.width_mm.min, hi:SPEC.width_mm.max}; }
+
+  function aspectOf(w, h) {
+    w = Number(w); h = Number(h);
+    if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return 1;
+    return w / h;
+  }
+
+  function longEdge(w, h) { return Math.max(Number(w), Number(h)); }
+
+  function fitPair(w, h, lo, hi) {
+    return [Math.round(Math.min(hi, Math.max(lo, w)) * 10) / 10,
+            Math.round(Math.min(hi, Math.max(lo, h)) * 10) / 10];
+  }
+
+  function fitSizeToAspect(aspect, longMM, mode, minMM, maxMM) {
+    var lim = sizeLimits();
+    var lo = (minMM === undefined) ? lim.lo : minMM;
+    var hi = (maxMM === undefined) ? lim.hi : maxMM;
+    longMM = Math.min(hi, Math.max(lo, Number(longMM) || lo));
+    if (mode === 'circular') return [Math.round(longMM * 10) / 10, Math.round(longMM * 10) / 10];
+    var a = Number(aspect);
+    if (!isFinite(a) || a <= 0) a = 1;
+    return (a >= 1) ? fitPair(longMM, longMM / a, lo, hi) : fitPair(longMM * a, longMM, lo, hi);
+  }
+
+  function autoFitSize(imageW, imageH, p) {
+    return fitSizeToAspect(aspectOf(imageW, imageH), longEdge(p.width_mm, p.height_mm),
+                           p.output_mode);
+  }
+
+  function scaledSize(baseW, baseH, longMM, mode, minMM, maxMM) {
+    var lim = sizeLimits();
+    var lo = (minMM === undefined) ? lim.lo : minMM;
+    var hi = (maxMM === undefined) ? lim.hi : maxMM;
+    var target = Math.min(hi, Math.max(lo, Number(longMM) || lo));
+    if (mode === 'circular') return [Math.round(target * 10) / 10, Math.round(target * 10) / 10];
+    var baseLong = Math.max(Math.abs(baseW), Math.abs(baseH), 1e-6);
+    var k = target / baseLong;
+    return fitPair(baseW * k, baseH * k, lo, hi);
+  }
+
+  function aspectMismatch(imageW, imageH, wMM, hMM) {
+    var a = aspectOf(imageW, imageH), b = aspectOf(wMM, hMM), hi = Math.max(a, b);
+    return hi > 0 ? Math.max(0, 1 - Math.min(a, b) / hi) : 0;
+  }
+
+  /* --------------------------------- 选区(局部放大): 只做图片的一块 */
+  // 选区 = (x, y, 宽, 高) 四个 0~1 的比例, **原点在左上角**(和用户看到的画面一致)。
+  // 内部亮度数组是 y 轴向上的, 翻转只在 cropBoxPx 里做一次, 免得各处各翻一遍导致上下颠倒。
+  var FULL_CROP = [0, 0, 1, 1];
+  var MIN_CROP = 0.02;      // 选区最小边长(占图片比例), 防止拖成一条线
+  var MIN_CROP_PX = 8;      // 选区最小像素数
+
+  function normalizeCrop(crop) {
+    if (!crop || crop.length !== 4) return FULL_CROP.slice();
+    var v = crop.map(Number);
+    for (var i = 0; i < 4; i++) if (!isFinite(v[i])) return FULL_CROP.slice();
+    var w = Math.min(1, Math.max(MIN_CROP, v[2])), h = Math.min(1, Math.max(MIN_CROP, v[3]));
+    var x = Math.min(1 - w, Math.max(0, v[0])), y = Math.min(1 - h, Math.max(0, v[1]));
+    return [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4,
+            Math.round(w * 1e4) / 1e4, Math.round(h * 1e4) / 1e4];
+  }
+
+  function cropIsFull(crop) {
+    var c = normalizeCrop(crop);
+    return c[0] <= 1e-6 && c[1] <= 1e-6 && c[2] >= 1 - 1e-6 && c[3] >= 1 - 1e-6;
+  }
+
+  function cropSizePx(imgW, imgH, crop) {
+    var c = normalizeCrop(crop);
+    var W = Math.max(1, Math.round(imgW)), H = Math.max(1, Math.round(imgH));
+    return [Math.min(W, Math.max(Math.min(MIN_CROP_PX, W), Math.round(c[2] * W))),
+            Math.min(H, Math.max(Math.min(MIN_CROP_PX, H), Math.round(c[3] * H)))];
+  }
+
+  function cropRectPx(imgW, imgH, crop) {
+    // 界面坐标的矩形 (x, y, 宽, 高): y 从图片顶部往下数
+    var c = normalizeCrop(crop), W = Math.max(1, Math.round(imgW)), H = Math.max(1, Math.round(imgH));
+    var wh = cropSizePx(W, H, crop);
+    var x = Math.max(0, Math.min(W - wh[0], Math.round(c[0] * W)));
+    var y = Math.max(0, Math.min(H - wh[1], Math.round(c[1] * H)));
+    return [x, y, wh[0], wh[1]];
+  }
+
+  function cropBoxPx(imgW, imgH, crop) {
+    // 数组切片 (x0, y0, x1, y1), y 轴向上(data 第 0 行 = 图片最下面一行)
+    var r = cropRectPx(imgW, imgH, crop);
+    var H = Math.max(1, Math.round(imgH));
+    var y1 = H - r[1];
+    return [r[0], y1 - r[3], r[0] + r[2], y1];
+  }
+
+  function cropAspect(imgW, imgH, crop) {
+    var b = cropBoxPx(imgW, imgH, crop);
+    return aspectOf(b[2] - b[0], b[3] - b[1]);
+  }
+
+  function cropLuminance(img, crop) {
+    if (!crop || cropIsFull(crop)) return img;
+    var b = cropBoxPx(img.w, img.h, crop);
+    var x0 = b[0], y0 = b[1], w = b[2] - b[0], h = b[3] - b[1];
+    var out = new Float32Array(w * h);
+    for (var y = 0; y < h; y++)
+      for (var x = 0; x < w; x++)
+        out[y * w + x] = img.data[(y0 + y) * img.w + (x0 + x)];
+    return makeImage(w, h, out);
+  }
+
+  function describeCrop(crop, imgW, imgH) {
+    if (cropIsFull(crop)) return '整张图';
+    var c = normalizeCrop(crop);
+    var text = '选区 宽 ' + Math.round(c[2] * 100) + '% × 高 ' + Math.round(c[3] * 100) +
+               '% (左上 ' + Math.round(c[0] * 100) + '%, ' + Math.round(c[1] * 100) + '%)' +
+               ' · 放大 ' + (1 / c[2]).toFixed(1) + '× 宽 / ' + (1 / c[3]).toFixed(1) + '× 高';
+    if (imgW && imgH) {
+      var wh = cropSizePx(imgW, imgH, crop);
+      text += ' · ' + wh[0] + '×' + wh[1] + 'px · 比例 ' + cropAspect(imgW, imgH, crop).toFixed(2) + ':1';
+    }
+    return text;
+  }
+
+  /* -------------------------------------------------------- 图像/亮度处理 */
+  // 亮度数组统一约定: data 第 0 行 = 图像最下面一行(y 向上), 取值 0..1
+  function makeImage(w, h, data) { return {w:w, h:h, data:data}; }
+
+  function rgbaToLuminance(rgba, w, h) {
+    var out = new Float32Array(w * h);
+    for (var y = 0; y < h; y++) {
+      var src = (h - 1 - y) * w;          // 上下翻转 -> y 向上
+      for (var x = 0; x < w; x++) {
+        var i = (src + x) * 4;
+        out[y * w + x] = (0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]) / 255;
+      }
+    }
+    return makeImage(w, h, out);
+  }
+
+  function sampleBox(img, u, v, fpx, fpy) {
+    // 面积平均: 缩小时按覆盖范围取均值, 硬边缘不会出现锯齿/马赛克感
+    var w = img.w, h = img.h, d = img.data;
+    var cx = Math.min(w - 1, Math.max(0, u * (w - 1)));
+    var cy = Math.min(h - 1, Math.max(0, v * (h - 1)));
+    var x0 = Math.max(0, Math.floor(cx - fpx / 2)), x1 = Math.min(w - 1, Math.ceil(cx + fpx / 2));
+    var y0 = Math.max(0, Math.floor(cy - fpy / 2)), y1 = Math.min(h - 1, Math.ceil(cy + fpy / 2));
+    if (x1 <= x0 || y1 <= y0) return sampleImage(img, u, v);
+    var acc = 0, n = 0;
+    for (var y = y0; y <= y1; y++) {
+      var row = y * w;
+      for (var x = x0; x <= x1; x++) { acc += d[row + x]; n++; }
+    }
+    return acc / n;
+  }
+
+  function resizeFit(img, outW, outH, mode, pad) {
+    pad = (pad === undefined) ? 1 : pad;
+    var out = new Float32Array(outW * outH);
+    var sw = img.w, sh = img.h;
+    var nw, nh, offX, offY;
+    if (mode === 'stretch') {
+      nw = outW; nh = outH; offX = 0; offY = 0;
+    } else {
+      var scale = (mode === 'cover') ? Math.max(outW / sw, outH / sh)
+                                     : Math.min(outW / sw, outH / sh);
+      nw = Math.max(1, sw * scale); nh = Math.max(1, sh * scale);
+      offX = (outW - nw) / 2; offY = (outH - nh) / 2;     // cover 时为负 -> 居中裁剪
+    }
+    var fpx = sw / nw, fpy = sh / nh;                      // 每个输出像素覆盖的源像素数
+    var box = (fpx > 1.3 || fpy > 1.3);                    // 缩小时走面积平均
+    for (var y = 0; y < outH; y++) {
+      for (var x = 0; x < outW; x++) {
+        var u = (x - offX) / nw, v = (y - offY) / nh;
+        if (u < 0 || u > 1 || v < 0 || v > 1) { out[y * outW + x] = pad; continue; }
+        out[y * outW + x] = box ? sampleBox(img, u, v, fpx, fpy) : sampleImage(img, u, v);
+      }
+    }
+    return makeImage(outW, outH, out);
+  }
+
+  function gaussianBlur(img, radius) {
+    if (!(radius > 0.01)) return img;
+    var w = img.w, h = img.h, src = img.data;
+    var half = Math.max(1, Math.ceil(radius * 2.5));
+    var k = [], s = 0, i;
+    for (i = -half; i <= half; i++) { var v = Math.exp(-(i * i) / (2 * radius * radius)); k.push(v); s += v; }
+    for (i = 0; i < k.length; i++) k[i] /= s;
+    var tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var acc = 0;
+        for (i = -half; i <= half; i++) {
+          var xx = Math.min(w - 1, Math.max(0, x + i));
+          acc += k[i + half] * src[y * w + xx];
+        }
+        tmp[y * w + x] = acc;
+      }
+    }
+    for (var y2 = 0; y2 < h; y2++) {
+      for (var x2 = 0; x2 < w; x2++) {
+        var acc2 = 0;
+        for (i = -half; i <= half; i++) {
+          var yy = Math.min(h - 1, Math.max(0, y2 + i));
+          acc2 += k[i + half] * tmp[yy * w + x2];
+        }
+        out[y2 * w + x2] = acc2;
+      }
+    }
+    return makeImage(w, h, out);
+  }
+
+  function sharpen(img, amount) {
+    if (!(amount > 0.001)) return img;
+    var blur = gaussianBlur(img, 1.0);
+    var out = new Float32Array(img.w * img.h);
+    for (var i = 0; i < out.length; i++) out[i] = img.data[i] + amount * (img.data[i] - blur.data[i]);
+    return makeImage(img.w, img.h, out);
+  }
+
+  function buildTexture(img, outW, outH, p) {
+    var cur = img;
+    if (p.rotate_180) {
+      var d = new Float32Array(cur.w * cur.h);
+      for (var y = 0; y < cur.h; y++)
+        for (var x = 0; x < cur.w; x++)
+          d[y * cur.w + x] = cur.data[(cur.h - 1 - y) * cur.w + (cur.w - 1 - x)];
+      cur = makeImage(cur.w, cur.h, d);
+    }
+    cur = resizeFit(cur, outW, outH, p.fit_mode);
+    if (p.blur_px > 0) cur = gaussianBlur(cur, p.blur_px);
+    if (p.sharpen > 0) cur = sharpen(cur, p.sharpen);
+    var out = new Float32Array(cur.data.length);
+    var cb = p.contrast / 100, g = Math.max(0.05, p.gamma);
+    for (var i = 0; i < out.length; i++) {
+      var v = cur.data[i];
+      if (p.brightness) v += p.brightness / 100;
+      if (cb) v = (v - 0.5) * (1 + cb) + 0.5;
+      if (g !== 1) v = Math.pow(Math.min(1, Math.max(0, v)), 1 / g);
+      if (p.invert) v = 1 - v;
+      out[i] = Math.min(1, Math.max(0, v));
+    }
+    return makeImage(outW, outH, out);
+  }
+
+  function thicknessFromLuminance(tex, minT, maxT, borderPx) {
+    var w = tex.w, h = tex.h, out = new Float32Array(w * h);
+    var lo = Math.min(minT, maxT), hi = Math.max(minT, maxT);
+    for (var i = 0; i < out.length; i++) out[i] = lo + (1 - tex.data[i]) * (hi - lo);
+    if (borderPx > 0) {
+      var b = Math.min(borderPx, Math.floor(Math.min(h, w) / 2));
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++)
+        if (y < b || y >= h - b || x < b || x >= w - b) out[y * w + x] = lo;
+    }
+    return {w:w, h:h, data:out};
+  }
+
+  function sampleBilinear(img, u, v) {
+    var w = img.w, h = img.h, d = img.data;
+    var fx = Math.min(w - 1, Math.max(0, u * (w - 1)));
+    var fy = Math.min(h - 1, Math.max(0, v * (h - 1)));
+    var x0 = Math.floor(fx), y0 = Math.floor(fy);
+    var x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+    var ax = fx - x0, ay = fy - y0;
+    var t = d[y0 * w + x0] * (1 - ax) + d[y0 * w + x1] * ax;
+    var b = d[y1 * w + x0] * (1 - ax) + d[y1 * w + x1] * ax;
+    return t * (1 - ay) + b * ay;
+  }
+
+  function analyze(img) {
+    var n = img.data.length, sum = 0, sum2 = 0, i;
+    for (i = 0; i < n; i++) { sum += img.data[i]; sum2 += img.data[i] * img.data[i]; }
+    var mean = sum / n, variance = Math.max(0, sum2 / n - mean * mean);
+    // 细节度: 与 3x3 均值之差
+    var w = img.w, h = img.h, detail = 0;
+    for (var y = 1; y < h - 1; y++) {
+      for (var x = 1; x < w - 1; x++) {
+        var acc = 0;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++)
+          acc += img.data[(y + dy) * w + (x + dx)];
+        detail += Math.abs(img.data[y * w + x] - acc / 9);
+      }
+    }
+    detail /= Math.max(1, (w - 2) * (h - 2));
+    return {width:w, height:h, aspect:w / h, mean:mean, std:Math.sqrt(variance), detail:detail};
+  }
+
+  /* ------------------------------------------------- 一键匹配最佳设置 */
+  function bestFit(stats, base) {
+    var p = Object.assign({}, base || defaultParams());
+    var reasons = [];
+    var ar = stats.aspect, mean = stats.mean, std = stats.std, detail = stats.detail;
+    if (Math.abs(ar - 1) <= 0.06) {
+      p.output_mode = 'circular';
+      reasons.push('图片接近正方形 → 使用【圆形】圆盘，适合灯罩/摆件。');
+    } else if (ar >= 1.5) {
+      p.output_mode = 'curved';
+      reasons.push('图片为宽幅 → 使用【曲面】，弧面更抗翘曲。');
+    } else {
+      p.output_mode = 'flat';
+      reasons.push('图片比例适中 → 使用【平面】，打印最稳。');
+    }
+    if (p.output_mode === 'circular') {
+      var dia = Math.max(p.width_mm, p.height_mm);
+      p.width_mm = dia; p.height_mm = dia; p.hole_mm = 0;
+    } else if (p.output_mode === 'curved') {
+      p.curve_radius_mm = Math.min(500, Math.max(15, Math.round(Math.max(p.width_mm, p.height_mm) / 2.2)));
+      p.curve_angle_deg = 0; p.curve_direction = 'out';
+      reasons.push('曲面半径按宽度自动取 ' + p.curve_radius_mm + 'mm。');
+    }
+    var longMM = Math.max(p.width_mm, p.height_mm), longPx = Math.max(stats.width, stats.height);
+    var ppm = Math.min(10, Math.max(1, longPx / longMM));
+    var samplesPerSide = Math.max(32, Math.sqrt(p.max_triangles / 4));
+    ppm = Math.min(ppm, samplesPerSide / longMM);
+    p.px_per_mm = Math.round(Math.max(0.75, Math.min(10, ppm)) * 4) / 4;
+    reasons.push('细节密度 ' + p.px_per_mm + ' 像素/mm，兼顾细节与文件体积。');
+    var minT = 0.6 + longMM / 400, span = 2.4;
+    if (std < 0.12) { span = 3.0; minT = Math.max(0.5, minT - 0.1);
+      reasons.push('对比度偏低 → 拉大厚度区间。'); }
+    else if (std > 0.32) { span = 2.0; reasons.push('对比度很高 → 收窄厚度区间。'); }
+    p.min_thickness = Math.round(Math.min(1.2, Math.max(0.6, minT)) * 100) / 100;
+    p.max_thickness = Math.round(Math.min(5, p.min_thickness + span) * 100) / 100;
+    reasons.push('厚度区间 ' + p.min_thickness + '~' + p.max_thickness + 'mm。');
+    var gamma = 1;
+    if (mean > 0.05 && mean < 0.95) gamma = Math.log(0.5) / Math.log(Math.min(0.98, Math.max(0.02, mean)));
+    p.gamma = Math.round(Math.max(0.7, Math.min(1.6, gamma)) * 100) / 100;
+    if (Math.abs(p.gamma - 1) > 0.05)
+      reasons.push('平均亮度 ' + mean.toFixed(2) + ' → 伽马补偿为 ' + p.gamma + '。');
+    if (mean > 0.72) { p.brightness = -12; reasons.push('画面偏亮 → 亮度 -12。'); }
+    else if (mean < 0.28) { p.brightness = 12; reasons.push('画面偏暗 → 亮度 +12。'); }
+    else p.brightness = 0;
+    if (detail > 0.14) { p.blur_px = 0.6; p.sharpen = 0;
+      reasons.push('噪点较多 → 轻微平滑去噪。'); }
+    else if (detail < 0.03) { p.sharpen = 0.6; p.blur_px = 0;
+      reasons.push('画面偏软 → 锐化 0.6。'); }
+    else { p.blur_px = 0; p.sharpen = 0.3; reasons.push('细节适中 → 锐化 0.3。'); }
+    p.contrast = 0; p.fit_mode = 'cover'; p.invert = false;
+    p.border_mm = (p.output_mode === 'circular') ? 0 : 2;
+    return {params:normalizeParams(p), reasons:reasons};
+  }
+
+  /* ------------------------------------------------------------ 网格规划 */
+  function planGrid(params, cap) {
+    var p = normalizeParams(params);
+    var ppm = p.px_per_mm;
+    var plan = {mode:p.output_mode, width:p.width_mm, height:p.height_mm, pxPerMM:ppm,
+                curveRadius:0, curveAngle:0, curveDir:1, diskRadius:0, holeRadius:0,
+                rings:0, segments:0, textureSide:0, rows:0, cols:0, notes:[],
+                taper:1, projRadius:0};
+    if (p.output_mode === 'curved') {
+      var R = Math.max(5, p.curve_radius_mm), angle;
+      if (p.curve_angle_deg > 0.01) {
+        angle = Math.min(170, p.curve_angle_deg) * Math.PI / 180;
+        R = plan.width / angle;
+      } else {
+        angle = plan.width / R;
+        if (angle * 180 / Math.PI > 170) { angle = 170 * Math.PI / 180; R = plan.width / angle;
+          plan.notes.push('宽度/半径组合张角超过 170°，已自动增大半径避免自相交'); }
+      }
+      plan.curveRadius = R; plan.curveAngle = angle * 180 / Math.PI;
+      plan.curveDir = (p.curve_direction === 'in') ? -1 : 1;
+    }
+    if (p.output_mode === 'cylinder') {
+      var tMid = (p.min_thickness + p.max_thickness) / 2;
+      var rOut = plan.width / 2 + tMid;
+      var circ = 2 * Math.PI * rOut;
+      var cols = Math.max(16, Math.min(4000, Math.round(circ * ppm)));
+      var rows = Math.max(8, Math.min(2400, Math.round(plan.height * ppm)));
+      var g = 0;
+      while ((rows - 1) * (cols - 1) * 4 > p.max_triangles && Math.max(rows, cols) > 16 && g < 200) {
+        rows = Math.max(8, Math.floor(rows * 0.9));
+        cols = Math.max(16, Math.floor(cols * 0.9));
+        g++;
+      }
+      if (cap) {
+        var longest = Math.max(rows, cols);
+        if (longest > cap) {
+          var sc = cap / longest;
+          rows = Math.max(8, Math.round(rows * sc));
+          cols = Math.max(16, Math.round(cols * sc));
+        }
+      }
+      plan.rows = rows; plan.cols = cols;
+      plan.taper = Math.max(0.4, Math.min(1.6, p.taper));
+      plan.projRadius = rOut;
+      return plan;
+    }
+    if (p.output_mode === 'circular') {
+      plan.diskRadius = plan.width / 2;
+      plan.holeRadius = Math.min(p.hole_mm / 2, plan.diskRadius * 0.9);
+      plan.rings = Math.max(4, Math.min(800, Math.round((plan.diskRadius - plan.holeRadius) * ppm)));
+      plan.segments = Math.max(24, Math.min(1440, Math.round(2 * Math.PI * plan.diskRadius * ppm)));
+      var guard = 0;
+      while (plan.rings * plan.segments * 4 > p.max_triangles && plan.rings > 8 && guard < 64) {
+        plan.rings = Math.max(8, Math.floor(plan.rings * 0.85));
+        plan.segments = Math.max(32, Math.floor(plan.segments * 0.85));
+        guard++;
+      }
+      if (cap) { plan.rings = Math.min(plan.rings, cap); plan.segments = Math.min(plan.segments, cap * 4); }
+      // 圆周分段取 4 的倍数, 保证包围盒正好等于直径
+      plan.segments = Math.max(24, Math.ceil(plan.segments / 4) * 4);
+      plan.textureSide = Math.max(64, Math.min(2048, plan.rings * 2));
+      return plan;
+    }
+    var cols = Math.min(2400, Math.max(8, Math.round(plan.width * ppm)));
+    var rows = Math.min(2400, Math.max(8, Math.round(plan.height * ppm)));
+    var guard2 = 0;
+    while ((rows - 1) * (cols - 1) * 4 > p.max_triangles && Math.max(rows, cols) > 16 && guard2 < 200) {
+      rows = Math.max(8, Math.floor(rows * 0.9));
+      cols = Math.max(8, Math.floor(cols * 0.9));
+      guard2++;
+    }
+    if (cap && Math.max(rows, cols) > cap) {
+      var s = cap / Math.max(rows, cols);
+      rows = Math.max(8, Math.round(rows * s));
+      cols = Math.max(8, Math.round(cols * s));
+    }
+    plan.rows = rows; plan.cols = cols;
+    return plan;
+  }
+
+  /* ------------------------------------------------------------ 网格构建 */
+  function wall(out, A, B, Ab, Bb) {
+    out.push(A, B, Bb, A, Bb, Ab);
+  }
+
+  function buildRectMesh(plan, thick, p) {
+    var rows = plan.rows, cols = plan.cols, n = rows * cols;
+    var verts = new Float64Array(n * 2 * 3);
+    var i, j, k;
+    var topZ = 0;
+    if (plan.mode === 'curved')
+      topZ = plan.curveRadius * (1 - Math.cos(plan.curveAngle * Math.PI / 360));
+    for (i = 0; i < rows; i++) {
+      var y = -plan.height / 2 + plan.height * i / (rows - 1);
+      for (j = 0; j < cols; j++) {
+        var x = -plan.width / 2 + plan.width * j / (cols - 1);
+        var X = x, Zb = 0;
+        if (plan.mode === 'curved') {
+          var th = x / plan.curveRadius;
+          X = plan.curveRadius * Math.sin(th);
+          Zb = (plan.curveDir > 0) ? (topZ - plan.curveRadius * (1 - Math.cos(th)))
+                                   : (plan.curveRadius * (1 - Math.cos(th)));
+        }
+        var t = thick.data[i * cols + j];
+        k = (i * cols + j) * 3;
+        verts[k] = X; verts[k + 1] = y; verts[k + 2] = Zb + t;
+        k = (n + i * cols + j) * 3;
+        verts[k] = X; verts[k + 1] = y; verts[k + 2] = Zb;
+      }
+    }
+    var f = [];
+    function idx(a, b) { return a * cols + b; }
+    for (i = 0; i < rows - 1; i++) {
+      for (j = 0; j < cols - 1; j++) {
+        var a = idx(i, j), b = idx(i, j + 1), c = idx(i + 1, j + 1), d = idx(i + 1, j);
+        f.push(a, b, c, a, c, d);                                  // 正面 +Z
+        f.push(a + n, c + n, b + n, a + n, d + n, c + n);          // 背面 -Z
+      }
+    }
+    for (i = 0; i < rows - 1; i++) {                                // 左 -X / 右 +X
+      wall(f, idx(i, 0), idx(i + 1, 0), idx(i, 0) + n, idx(i + 1, 0) + n);
+      wall(f, idx(i + 1, cols - 1), idx(i, cols - 1),
+           idx(i + 1, cols - 1) + n, idx(i, cols - 1) + n);
+    }
+    for (j = 0; j < cols - 1; j++) {                                // 下 -Y / 上 +Y
+      wall(f, idx(0, j + 1), idx(0, j), idx(0, j + 1) + n, idx(0, j) + n);
+      wall(f, idx(rows - 1, j), idx(rows - 1, j + 1),
+           idx(rows - 1, j) + n, idx(rows - 1, j + 1) + n);
+    }
+    return {verts:verts, tris:Int32Array.from(f),
+            meta:{mode:plan.mode, grid:[rows, cols], curveRadius:plan.curveRadius,
+                  curveAngle:plan.curveAngle, notes:plan.notes}};
+  }
+
+  function sampleSeamless(tex, u, v, band) {
+    // 环形灯罩专用: 接缝两侧交叉淡化, 绕一圈看不出接缝
+    band = band === undefined ? 0.06 : band;
+    var lum = sampleImage(tex, u, v);
+    if (u < band) {
+      var w = 0.5 * (1 - u / band);
+      return (1 - w) * lum + w * sampleImage(tex, Math.min(1, u + 1), v);
+    }
+    if (u > 1 - band) {
+      var w2 = 0.5 * (1 - (1 - u) / band);
+      return (1 - w2) * lum + w2 * sampleImage(tex, Math.max(0, u - 1), v);
+    }
+    return lum;
+  }
+
+  function buildCylinderMesh(plan, texture, p) {
+    var rows = plan.rows, cols = plan.cols;
+    var height = plan.height, rIn = plan.width / 2;
+    var taper = plan.taper || 1;
+    var n = rows * cols;
+    var inner = new Float64Array(n * 3), outer = new Float64Array(n * 3);
+    var lo = Math.min(p.min_thickness, p.max_thickness), hi = Math.max(p.min_thickness, p.max_thickness);
+    var i, j;
+    for (i = 0; i < rows; i++) {
+      var z = height * i / Math.max(1, rows - 1);
+      var R = rIn * (1 + (taper - 1) * (z / Math.max(1e-6, height)));
+      var vv = z / Math.max(1e-6, height);
+      for (j = 0; j < cols; j++) {
+        var th = j * 2 * Math.PI / cols;
+        var uu = th / (2 * Math.PI);
+        var lum = sampleSeamless(texture, uu, vv);
+        var t = lo + (1 - lum) * (hi - lo);
+        var c = Math.cos(th), s = Math.sin(th);
+        var k = (i * cols + j) * 3;
+        inner[k] = R * c; inner[k + 1] = R * s; inner[k + 2] = z;
+        outer[k] = (R + t) * c; outer[k + 1] = (R + t) * s; outer[k + 2] = z;
+      }
+    }
+    var verts = new Float64Array(n * 6);
+    verts.set(inner, 0); verts.set(outer, n * 3);
+    var f = [];
+    function ii(a, b) { return a * cols + b; }
+    for (i = 0; i < rows - 1; i++) {
+      for (j = 0; j < cols; j++) {
+        var j2 = (j + 1) % cols;
+        var a = ii(i, j), b = ii(i, j2), c2 = ii(i + 1, j2), d = ii(i + 1, j);
+        f.push(a + n, b + n, c2 + n, a + n, c2 + n, d + n);      // 外壁(法线朝外)
+        f.push(a, c2, b, a, d, c2);                              // 内壁(法线朝内)
+      }
+    }
+    for (j = 0; j < cols; j++) {                                  // 下环(-Z) / 上环(+Z)
+      var j2b = (j + 1) % cols;
+      f.push(ii(0, j), ii(0, j2b), ii(0, j2b) + n,
+             ii(0, j), ii(0, j2b) + n, ii(0, j) + n);
+      f.push(ii(rows - 1, j), ii(rows - 1, j2b) + n, ii(rows - 1, j2b),
+             ii(rows - 1, j), ii(rows - 1, j) + n, ii(rows - 1, j2b) + n);
+    }
+    return {verts:verts, tris:Int32Array.from(f),
+            meta:{mode:'cylinder', grid:[rows, cols], diameter:rIn * 2, taper:taper,
+                  height:height, notes:plan.notes}};
+  }
+
+  function buildDiscMesh(plan, texture, p) {
+    var segs = plan.segments, rIn = plan.holeRadius, rOut = plan.diskRadius;
+    var hasCenter = rIn <= 1e-9, nRing, radii = [], i, j;
+    if (hasCenter) {
+      nRing = Math.max(2, plan.rings);
+      for (i = 0; i < nRing; i++) radii.push(rOut * (i + 1) / nRing);
+    } else {
+      nRing = plan.rings + 1;
+      for (i = 0; i < nRing; i++) radii.push(rIn + (rOut - rIn) * i / (nRing - 1));
+    }
+    var n = nRing * segs;
+    var verts = new Float64Array((n * 2 + (hasCenter ? 2 : 0)) * 3);
+    var lum = new Float32Array(n);
+    for (i = 0; i < nRing; i++) {
+      for (j = 0; j < segs; j++) {
+        var th = j * 2 * Math.PI / segs;
+        var u = 0.5 + 0.5 * (radii[i] / rOut) * Math.cos(th);
+        var v = 0.5 + 0.5 * (radii[i] / rOut) * Math.sin(th);
+        lum[i * segs + j] = sampleBilinear(texture, u, v);
+      }
+    }
+    var lo = Math.min(p.min_thickness, p.max_thickness), hi = Math.max(p.min_thickness, p.max_thickness);
+    for (i = 0; i < nRing; i++) {
+      for (j = 0; j < segs; j++) {
+        var idx0 = i * segs + j;
+        var th2 = j * 2 * Math.PI / segs;
+        var X = radii[i] * Math.cos(th2), Y = radii[i] * Math.sin(th2);
+        var t = lo + (1 - lum[idx0]) * (hi - lo);
+        verts[idx0 * 3] = X; verts[idx0 * 3 + 1] = Y; verts[idx0 * 3 + 2] = t;
+        verts[(n + idx0) * 3] = X; verts[(n + idx0) * 3 + 1] = Y; verts[(n + idx0) * 3 + 2] = 0;
+      }
+    }
+    var f = [];
+    function did(a, b) { return a * segs + b; }
+    for (i = 0; i < nRing - 1; i++) {
+      for (j = 0; j < segs; j++) {
+        var j2 = (j + 1) % segs;
+        var a = did(i, j), b = did(i, j2), c = did(i + 1, j2), d = did(i + 1, j);
+        f.push(a, c, b, a, d, c);                                  // 正面 +Z
+        f.push(a + n, b + n, c + n, a + n, c + n, d + n);          // 背面 -Z
+      }
+    }
+    var centerIdx = 0;
+    if (hasCenter) {
+      var meanT = 0;
+      for (j = 0; j < segs; j++) meanT += verts[(did(0, j)) * 3 + 2];
+      meanT /= segs;
+      centerIdx = 2 * n;
+      verts[centerIdx * 3] = 0; verts[centerIdx * 3 + 1] = 0; verts[centerIdx * 3 + 2] = meanT;
+      verts[(centerIdx + 1) * 3] = 0; verts[(centerIdx + 1) * 3 + 1] = 0; verts[(centerIdx + 1) * 3 + 2] = 0;
+      for (j = 0; j < segs; j++) {
+        var r0 = did(0, j), r1 = did(0, (j + 1) % segs);
+        f.push(centerIdx, r0, r1);                                  // 正面扇(法线 +Z)
+        f.push(centerIdx + 1, r1 + n, r0 + n);                      // 背面扇
+      }
+    } else {
+      for (j = 0; j < segs; j++) {                                  // 内壁(朝孔心)
+        var jn = (j + 1) % segs;
+        wall(f, did(0, j), did(0, jn), did(0, j) + n, did(0, jn) + n);
+      }
+    }
+    for (j = 0; j < segs; j++) {                                    // 外壁
+      var jm = (j - 1 + segs) % segs;
+      wall(f, did(nRing - 1, j), did(nRing - 1, jm),
+           did(nRing - 1, j) + n, did(nRing - 1, jm) + n);
+    }
+    return {verts:verts, tris:Int32Array.from(f),
+            meta:{mode:'circular', rings:nRing, segments:segs, diskRadius:rOut,
+                  holeRadius:hasCenter ? radii[0] : rIn, notes:plan.notes}};
+  }
+
+  function toStanding(mesh) {
+    // 立起来: X 不变, 厚度 Z -> Y, 高度 Y -> Z, 再平移到 Z>=0
+    var v = mesh.verts, n = v.length / 3, i;
+    var ymin = Infinity, zmax = -Infinity;
+    for (i = 0; i < n; i++) {
+      if (v[i * 3 + 1] < ymin) ymin = v[i * 3 + 1];
+      if (v[i * 3 + 2] > zmax) zmax = v[i * 3 + 2];
+    }
+    var out = new Float64Array(n * 3);
+    for (i = 0; i < n; i++) {
+      out[i * 3] = v[i * 3];
+      out[i * 3 + 1] = zmax - v[i * 3 + 2];
+      out[i * 3 + 2] = v[i * 3 + 1] - ymin;
+    }
+    return {verts:out, tris:mesh.tris, meta:Object.assign({}, mesh.meta, {standing:true})};
+  }
+
+  function prepare(lum, params, cap, needMesh, crop) {
+    var raw = params;
+    var p = normalizeParams(params);
+    if (crop && !cropIsFull(crop)) lum = cropLuminance(lum, crop);   // 只做选中的那一块
+    var warnings = validateParams(raw);
+    // 原图比模型采样细很多时提醒: 细线条会被平均掉(表现为局部小黑点/细线消失)
+    if (lum && lum.w) {
+      var longMM2 = Math.max(p.width_mm, p.height_mm);
+      var imgPPM = Math.max(lum.w, lum.h) / Math.max(1e-6, longMM2);
+      if (imgPPM > p.px_per_mm * 1.8 && p.px_per_mm < 6) {
+        warnings.push('原图分辨率约 ' + imgPPM.toFixed(1) + ' 点/mm，高于当前细节密度 ' +
+                      p.px_per_mm + ' 点/mm，细线条可能丢失（建议把细节密度提到 ' +
+                      Math.min(6, Math.ceil(imgPPM)) + ' 左右，或点「一键匹配最佳设置」）。');
+      }
+      // 图片比例和模型比例不一致时, 无论怎么适配都会"裁掉画面"或者"留下空白边"
+      if (p.fit_mode === 'contain' || p.fit_mode === 'cover') {
+        var mm2 = aspectMismatch(lum.w, lum.h, p.width_mm, p.height_mm);
+        if (mm2 > 0.02) {
+          var imgA = aspectOf(lum.w, lum.h), modelA = aspectOf(p.width_mm, p.height_mm);
+          var how = (p.fit_mode === 'cover')
+            ? '「裁剪填满」会裁掉约 ' + Math.round(mm2 * 100) + '% 的画面'
+            : '「完整适应」会留下约 ' + Math.round(mm2 * 100) + '% 的空白边';
+          warnings.push('原图比例 ' + imgA.toFixed(2) + ':1 与模型比例 ' + modelA.toFixed(2) +
+                        ':1 不一致，' + how + '；重新载入图片会自动匹配尺寸。');
+        }
+      }
+    }
+    if (raw !== p) {
+      var fixed = Object.keys(raw).filter(function (k) { return raw[k] !== p[k]; });
+      if (fixed.length) {
+        var names = fixed.map(function (k) { return SPEC[k] ? SPEC[k].label : k; }).join('、');
+        var note = '参数已自动修正为合法值: ' + names;
+        if (warnings.indexOf(note) < 0) warnings.push(note);
+      }
+    }
+    var plan = planGrid(p, cap);
+    var tex, thick, mesh = null;
+    if (plan.mode === 'circular') {
+      tex = buildTexture(lum, plan.textureSide, plan.textureSide, p);
+      thick = thicknessFromLuminance(tex, p.min_thickness, p.max_thickness, 0);
+      if (needMesh) mesh = buildDiscMesh(plan, tex, p);
+    } else if (plan.mode === 'cylinder') {
+      tex = buildTexture(lum, plan.cols, plan.rows, p);
+      thick = thicknessFromLuminance(tex, p.min_thickness, p.max_thickness, 0);
+      if (needMesh) mesh = buildCylinderMesh(plan, tex, p);
+    } else {
+      tex = buildTexture(lum, plan.cols, plan.rows, p);
+      var bpx = p.border_mm > 0 ? Math.round(p.border_mm * p.px_per_mm) : 0;
+      thick = thicknessFromLuminance(tex, p.min_thickness, p.max_thickness, bpx);
+      if (needMesh) mesh = buildRectMesh(plan, thick, p);
+    }
+    if (mesh && p.standing && plan.mode !== 'cylinder') mesh = toStanding(mesh);
+    return {params:p, plan:plan, texture:tex, thickness:thick, mesh:mesh, warnings:warnings};
+  }
+
+  /* --------------------------------------------------------- 网格自检 */
+  function meshIssues(mesh) {
+    var issues = [], v = mesh.verts, t = mesh.tris;
+    var m = t.length / 3, n = v.length / 3, i;
+    var minArea = 0, volume = 0;
+    for (i = 0; i < m; i++) {
+      var a = t[i * 3] * 3, b = t[i * 3 + 1] * 3, c = t[i * 3 + 2] * 3;
+      if (t[i * 3] < 0 || t[i * 3] >= n || t[i * 3 + 1] < 0 || t[i * 3 + 1] >= n ||
+          t[i * 3 + 2] < 0 || t[i * 3 + 2] >= n) return ['三角形索引越界'];
+      var ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2];
+      var wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+      var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      var area = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (area < 1e-9) minArea++;
+      volume += (v[a] * (v[b + 1] * v[c + 2] - v[b + 2] * v[c + 1]) -
+                 v[a + 1] * (v[b] * v[c + 2] - v[b + 2] * v[c]) +
+                 v[a + 2] * (v[b] * v[c + 1] - v[b + 1] * v[c])) / 6;
+    }
+    if (minArea) issues.push('存在 ' + minArea + ' 个退化(零面积)三角形');
+    if (volume <= 0) issues.push('有向体积 ' + volume.toFixed(3) + ' <= 0，法线朝向可能反了');
+    // 边配对检查(用 Float64 键 + 排序, 百万级也很快)
+    var keys = new Float64Array(m * 3), und = new Float64Array(m * 3), z;
+    for (i = 0; i < m; i++) {
+      var i0 = t[i * 3], i1 = t[i * 3 + 1], i2 = t[i * 3 + 2];
+      keys[i * 3] = i0 * n + i1; keys[i * 3 + 1] = i1 * n + i2; keys[i * 3 + 2] = i2 * n + i0;
+      und[i * 3] = Math.min(i0, i1) * n + Math.max(i0, i1);
+      und[i * 3 + 1] = Math.min(i1, i2) * n + Math.max(i1, i2);
+      und[i * 3 + 2] = Math.min(i2, i0) * n + Math.max(i2, i0);
+    }
+    keys.sort(); und.sort();
+    var dup = 0;
+    for (i = 1; i < keys.length; i++) if (keys[i] === keys[i - 1]) dup++;
+    if (dup) issues.push('有 ' + dup + ' 条有向边被重复使用(法线不一致或非流形)');
+    var bad = 0;
+    for (i = 0; i < und.length;) {
+      var j = i;
+      while (j < und.length && und[j] === und[i]) j++;
+      if (j - i !== 2) bad++;
+      i = j;
+    }
+    if (bad) issues.push('有 ' + bad + ' 条边不是恰好被两个面共享(模型不封闭)');
+    var zmin = Infinity;
+    for (i = 2; i < v.length; i += 3) if (v[i] < zmin) zmin = v[i];
+    if (zmin < -1e-6) issues.push('存在 Z<0 的顶点，模型会陷入打印床');
+    return issues;
+  }
+
+  /* ---------------------------------------------------------------- 预览 */
+  var BG_TOP = [30, 34, 44], BG_BOTTOM = [12, 13, 17], MATERIAL = [236, 228, 208];
+
+  function newCanvas(size, top, bottom) {
+    top = top || BG_TOP; bottom = bottom || BG_BOTTOM;
+    var out = new Uint8ClampedArray(size * size * 4);
+    for (var y = 0; y < size; y++) {
+      var f = y / (size - 1);
+      for (var x = 0; x < size; x++) {
+        var i = (y * size + x) * 4;
+        out[i] = top[0] + (bottom[0] - top[0]) * f;
+        out[i + 1] = top[1] + (bottom[1] - top[1]) * f;
+        out[i + 2] = top[2] + (bottom[2] - top[2]) * f;
+        out[i + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  function modelSizeMM(plan) {
+    if (plan.mode === 'circular') return {w:plan.diskRadius * 2, h:plan.diskRadius * 2};
+    if (plan.mode === 'cylinder') {
+      var r = plan.projRadius || (plan.width / 2);
+      return {w:r * 2, h:plan.height};
+    }
+    if (plan.mode === 'curved' && plan.curveRadius > 1e-6) {
+      var chord = 2 * plan.curveRadius * Math.sin(plan.curveAngle * Math.PI / 360);
+      return {w:Math.abs(chord), h:plan.height};
+    }
+    return {w:plan.width, h:plan.height};
+  }
+
+  function fitTransform(plan, size, margin, view) {
+    margin = margin === undefined ? 26 : margin;
+    view = view || {};
+    var zoom = view.zoom || 1, panX = view.panX || 0, panY = view.panY || 0;
+    var yaw = (view.yaw === undefined ? 24 : view.yaw) * Math.PI / 180;
+    var pitch = (view.pitch === undefined ? 14 : view.pitch) * Math.PI / 180;
+    var ms = modelSizeMM(plan);
+    var wMM = ms.w, hMM = ms.h;
+    var scale = (size - 2 * margin) / Math.max(wMM, hMM, 1e-6) * zoom;
+    // 旋转后模型在屏幕上会变窄(正交投影)
+    var wPx = Math.max(2, Math.round(wMM * scale * Math.max(0.25, Math.abs(Math.cos(yaw)))));
+    var hPx = Math.max(2, Math.round(hMM * scale * Math.max(0.25, Math.abs(Math.cos(pitch)))));
+    return {wMM:wMM, hMM:hMM, wPx:wPx, hPx:hPx, scale:scale,
+            x0:Math.round((size - wPx) / 2 + panX),
+            y0:Math.round((size - hPx) / 2 + panY), size:size};
+  }
+
+  function sampleImage(img, u, v) {
+    // u,v ∈ [0,1] 双线性采样(v=0 对应数组第 0 行 = 模型最下方)
+    var w = img.w, h = img.h, d = img.data;
+    var fx = Math.min(w - 1, Math.max(0, u * (w - 1)));
+    var fy = Math.min(h - 1, Math.max(0, v * (h - 1)));
+    var x0 = Math.floor(fx), y0 = Math.floor(fy);
+    var x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+    var ax = fx - x0, ay = fy - y0;
+    var t = d[y0 * w + x0] * (1 - ax) + d[y0 * w + x1] * ax;
+    var b = d[y1 * w + x0] * (1 - ax) + d[y1 * w + x1] * ax;
+    return t * (1 - ay) + b * ay;
+  }
+
+  function renderSolid(mesh, size, opts) {
+    opts = opts || {};
+    var vw = opts.view || {};
+    var yawDeg = (opts.yaw !== undefined ? opts.yaw : (vw.yaw !== undefined ? vw.yaw : 32));
+    var pitchDeg = (opts.pitch !== undefined ? opts.pitch : (vw.pitch !== undefined ? vw.pitch : 20));
+    var yaw = yawDeg * Math.PI / 180;
+    var pitch = pitchDeg * Math.PI / 180;
+    var zoom = opts.zoom === undefined ? 0.86 : opts.zoom;
+    var v = mesh.verts, t = mesh.tris, n = v.length / 3, m = t.length / 3, i, j;
+    // 旋转(绕 Y 再绕 X)
+    var rv = new Float64Array(n * 3);
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    var cx = 0, cy = 0, cz = 0;
+    for (i = 0; i < n; i++) { cx += v[i * 3]; cy += v[i * 3 + 1]; cz += v[i * 3 + 2]; }
+    cx /= n; cy /= n; cz /= n;
+    var cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    for (i = 0; i < n; i++) {
+      var x = v[i * 3] - cx, y = v[i * 3 + 1] - cy, z = v[i * 3 + 2] - cz;
+      var x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
+      var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      rv[i * 3] = x1; rv[i * 3 + 1] = y2; rv[i * 3 + 2] = z2;
+      if (x1 < minX) minX = x1; if (x1 > maxX) maxX = x1;
+      if (y2 < minY) minY = y2; if (y2 > maxY) maxY = y2;
+    }
+    var userZoom = opts.view && opts.view.zoom ? opts.view.zoom : 1;
+    var panX = opts.view && opts.view.panX ? opts.view.panX : 0;
+    var panY = opts.view && opts.view.panY ? opts.view.panY : 0;
+    var scale = zoom * size / Math.max(maxX - minX, maxY - minY, 1e-6) * userZoom;
+    var px = new Float64Array(n), py = new Float64Array(n);
+    for (i = 0; i < n; i++) {
+      px[i] = size / 2 + panX + rv[i * 3] * scale;
+      py[i] = size / 2 + panY - rv[i * 3 + 1] * scale;
+    }
+    var L = [-0.45, 0.55, 0.70], Ln = Math.hypot(L[0], L[1], L[2]);
+    L = [L[0] / Ln, L[1] / Ln, L[2] / Ln];
+    var F = [0.55, -0.25, 0.35], Fn = Math.hypot(F[0], F[1], F[2]);
+    F = [F[0] / Fn, F[1] / Fn, F[2] / Fn];
+    var H = [L[0], L[1], L[2] + 1], Hn = Math.hypot(H[0], H[1], H[2]);
+    H = [H[0] / Hn, H[1] / Hn, H[2] / Hn];
+    var mat = opts.material || MATERIAL;
+    // 用定长数组收集可见面, 避免几十万个临时数组拖慢拖动时的实时重绘
+    var depths = new Float64Array(m), shades = new Float64Array(m), specs = new Float64Array(m);
+    var visBuf = new Int32Array(m), nv = 0;
+    for (i = 0; i < m; i++) {
+      var a = t[i * 3], b = t[i * 3 + 1], c = t[i * 3 + 2];
+      var ux = rv[b * 3] - rv[a * 3], uy = rv[b * 3 + 1] - rv[a * 3 + 1], uz = rv[b * 3 + 2] - rv[a * 3 + 2];
+      var wx = rv[c * 3] - rv[a * 3], wy = rv[c * 3 + 1] - rv[a * 3 + 1], wz = rv[c * 3 + 2] - rv[a * 3 + 2];
+      var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      var len = Math.hypot(nx, ny, nz);
+      if (len < 1e-12) continue;
+      nx /= len; ny /= len; nz /= len;
+      if (nz <= 1e-6) continue;                       // 背面剔除
+      var lam = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+      var fil = Math.max(0, nx * F[0] + ny * F[1] + nz * F[2]);
+      shades[i] = 0.20 + 0.72 * lam + 0.16 * fil;
+      specs[i] = Math.pow(Math.max(0, nx * H[0] + ny * H[1] + nz * H[2]), 24) * 0.35;
+      depths[i] = (rv[a * 3 + 2] + rv[b * 3 + 2] + rv[c * 3 + 2]) / 3;
+      visBuf[nv++] = i;
+    }
+    var order = Array.prototype.slice.call(visBuf.subarray(0, nv));
+    order.sort(function (p, q) { return depths[p] - depths[q]; });   // 画家算法: 远的先画
+    var out = newCanvas(size);
+    var col = [0, 0, 0];
+    for (var k = 0; k < order.length; k++) {
+      var ti = order[k];
+      col[0] = Math.max(0, Math.min(255, shades[ti] * mat[0] + specs[ti] * 255));
+      col[1] = Math.max(0, Math.min(255, shades[ti] * mat[1] + specs[ti] * 255));
+      col[2] = Math.max(0, Math.min(255, shades[ti] * mat[2] + specs[ti] * 255));
+      var t0 = t[ti * 3], t1 = t[ti * 3 + 1], t2 = t[ti * 3 + 2];
+      fillTriangle(out, size, px[t0], py[t0], px[t1], py[t1], px[t2], py[t2], col);
+    }
+    return {width:size, height:size, data:out};
+  }
+
+  function fillTriangle(buf, size, x0, y0, x1, y1, x2, y2, color) {
+    var minX = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
+    var maxX = Math.min(size - 1, Math.ceil(Math.max(x0, x1, x2)));
+    var minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
+    var maxY = Math.min(size - 1, Math.ceil(Math.max(y0, y1, y2)));
+    var denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
+    if (Math.abs(denom) < 1e-9) return;
+    var inv = 1 / denom, eps = -1e-6;
+    for (var y = minY; y <= maxY; y++) {
+      var py = y + 0.5;
+      for (var x = minX; x <= maxX; x++) {
+        var px = x + 0.5;
+        var w0 = ((y1 - y2) * (px - x2) + (x2 - x1) * (py - y2)) * inv;
+        var w1 = ((y2 - y0) * (px - x2) + (x0 - x2) * (py - y2)) * inv;
+        var w2 = 1 - w0 - w1;
+        if (w0 < eps || w1 < eps || w2 < eps) continue;
+        var i = (y * size + x) * 4;
+        buf[i] = color[0]; buf[i + 1] = color[1]; buf[i + 2] = color[2]; buf[i + 3] = 255;
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------- 连续曲面着色
+   * 逐像素对高度场求法线再着色 —— 表面是连续的, 不会出现"一块块多面体"。
+   * 和 MakerWorld 的透光浮雕预览是同一个思路。
+   */
+  function renderRelief(thick, plan, size, opts) {
+    opts = opts || {};
+    var view = opts.view || {};
+    var yaw = (view.yaw === undefined ? 24 : view.yaw) * Math.PI / 180;
+    var pitch = (view.pitch === undefined ? 14 : view.pitch) * Math.PI / 180;
+    var rows = thick.h, cols = thick.w, n2 = rows * cols;
+    var ms = modelSizeMM(plan);
+    var dxMM = ms.w / Math.max(1, cols - 1), dyMM = ms.h / Math.max(1, rows - 1);
+    var cylR = 0;
+    if (plan.mode === 'cylinder') {
+      cylR = Math.max(1e-6, plan.projRadius || (plan.width / 2));
+      dxMM = 2 * Math.PI * cylR / Math.max(1, cols - 1);   // 贴图横向对应圆周长
+    }
+    var smooth = opts.smooth === undefined ? 0.6 : opts.smooth;
+    var hs = smooth > 0.01 ? gaussianBlur(thick, smooth) : thick;
+
+    // 高度场梯度 (mm/mm)
+    var gx = new Float32Array(n2), gy = new Float32Array(n2);
+    for (var y = 0; y < rows; y++) {
+      var ym = Math.max(0, y - 1), yp = Math.min(rows - 1, y + 1);
+      var dyv = (yp - ym) * dyMM, yc = y * cols;
+      for (var x = 0; x < cols; x++) {
+        var xm = Math.max(0, x - 1), xp = Math.min(cols - 1, x + 1);
+        gx[yc + x] = (hs.data[yc + xp] - hs.data[yc + xm]) / ((xp - xm) * dxMM);
+        gy[yc + x] = (hs.data[yp * cols + x] - hs.data[ym * cols + x]) / dyv;
+      }
+    }
+    if (plan.mode === 'curved' && plan.curveRadius > 1e-6) {
+      for (var cx2 = 0; cx2 < cols; cx2++) {
+        var s = ((cx2 + 0.5) / cols - 0.5) * plan.width;
+        var slope = -plan.curveDir * Math.sin(s / plan.curveRadius);
+        for (var cy2 = 0; cy2 < rows; cy2++) gx[cy2 * cols + cx2] += slope;
+      }
+    }
+    var gxImg = {w:cols, h:rows, data:gx}, gyImg = {w:cols, h:rows, data:gy};
+
+    var res = shapeMask(plan, size, 26, view), tr = res.tr, mask = res.mask;
+    var out = newCanvas(size);
+    var Ln = Math.sqrt(0.45 * 0.45 + 0.55 * 0.55 + 0.70 * 0.70);
+    var L = [-0.45 / Ln, 0.55 / Ln, 0.70 / Ln];
+    var Fn = Math.sqrt(0.55 * 0.55 + 0.25 * 0.25 + 0.35 * 0.35);
+    var F = [0.55 / Fn, -0.25 / Fn, 0.35 / Fn];
+    var Hn = Math.sqrt(L[0] * L[0] + L[1] * L[1] + Math.pow(L[2] + 1, 2));
+    var H = [L[0] / Hn, L[1] / Hn, (L[2] + 1) / Hn];
+    var cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+    for (var py = 0; py < size; py++) {
+      var yNorm = 0.5 - (py + 0.5 - tr.y0) / Math.max(1, tr.hPx);
+      for (var px = 0; px < size; px++) {
+        var idx = py * size + px;
+        if (!mask[idx]) continue;
+        var xNorm = (px + 0.5 - tr.x0) / Math.max(1, tr.wPx) - 0.5;
+        var u, v = 0.5 + yNorm, onCyl = (plan.mode === 'cylinder');
+        if (onCyl) {
+          // 环形灯罩: 横向只看到正面半圈, 反算成圆周角度
+          var xmm = xNorm * tr.wMM;
+          var tv = Math.asin(Math.max(-1, Math.min(1, xmm / cylR)));
+          u = ((tv / (2 * Math.PI) + yaw / (2 * Math.PI)) % 1 + 1) % 1;
+          v = Math.max(0, Math.min(1, v));
+        } else if (plan.mode === 'curved' && plan.curveRadius > 1e-6) {
+          var xmm2 = xNorm * tr.wMM;
+          var thc = Math.asin(Math.max(-1, Math.min(1, xmm2 / plan.curveRadius)));
+          u = 0.5 + (thc * plan.curveRadius) / Math.max(1e-6, plan.width);
+          if (u < 0 || u > 1) continue;
+        } else {
+          u = 0.5 + xNorm;
+          if (u < 0 || u > 1) continue;
+        }
+        if (v < 0 || v > 1) continue;
+        var gxs = sampleImage(gxImg, u, v), gys = sampleImage(gyImg, u, v);
+        var nx, ny, nz;
+        if (onCyl) {
+          var taperSlope = ((plan.taper || 1) - 1) * cylR / Math.max(1e-6, plan.height);
+          var phi = 2 * Math.PI * u;
+          var cph = Math.cos(phi), sph = Math.sin(phi);
+          nx = cph - gxs * (-sph);
+          ny = sph - gxs * cph;
+          nz = -(taperSlope + gys);
+        } else {
+          nx = -gxs; ny = -gys; nz = 1;
+        }
+        var ln = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        nx /= ln; ny /= ln; nz /= ln;
+        // 旋到视空间: nV = Rx(pitch) · Ry(yaw) · n
+        var x1 = cyw * nx + syw * nz, z1 = -syw * nx + cyw * nz;
+        var y1 = cp * ny - sp * z1, z2 = sp * ny + cp * z1;
+        var lam = Math.max(0, x1 * L[0] + y1 * L[1] + z2 * L[2]);
+        var fil = Math.max(0, x1 * F[0] + y1 * F[1] + z2 * F[2]);
+        var spc = Math.pow(Math.max(0, x1 * H[0] + y1 * H[1] + z2 * H[2]), 24);
+        var shade = 0.20 + 0.72 * lam + 0.16 * fil;
+        var o = idx * 4;
+        out[o] = Math.min(255, shade * MATERIAL[0] + spc * 0.35 * 255);
+        out[o + 1] = Math.min(255, shade * MATERIAL[1] + spc * 0.35 * 255);
+        out[o + 2] = Math.min(255, shade * MATERIAL[2] + spc * 0.35 * 255);
+        out[o + 3] = 255;
+      }
+    }
+    drawOutline(out, size, plan, tr, [120, 120, 130]);
+    return {width:size, height:size, data:out, meta:{tr:tr}};
+  }
+
+  function shapeMask(plan, size, margin, view) {
+    var tr = fitTransform(plan, size, margin, view), mask = new Uint8Array(size * size), x, y;
+    var cx = tr.x0 + tr.wPx / 2, cy = tr.y0 + tr.hPx / 2;
+    if (plan.mode === 'circular') {
+      // 倾斜后圆盘投影成椭圆, 所以用椭圆遮罩
+      var rx = Math.max(1e-6, tr.wPx / 2), ry = Math.max(1e-6, tr.hPx / 2);
+      var ratio = plan.holeRadius / Math.max(1e-9, plan.diskRadius);
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) {
+        var d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+        if (d <= 1 && d >= ratio) mask[y * size + x] = 1;
+      }
+    } else {
+      for (y = Math.max(0, tr.y0); y < Math.min(size, tr.y0 + tr.hPx); y++)
+        for (x = Math.max(0, tr.x0); x < Math.min(size, tr.x0 + tr.wPx); x++)
+          mask[y * size + x] = 1;
+    }
+    return {mask:mask, tr:tr};
+  }
+
+  function modelU(plan, tr, xNorm, yawRad) {
+    // 屏幕横向 -> 贴图 u (环形灯罩要反算成圆周角度)
+    if (plan.mode === 'cylinder') {
+      var r = Math.max(1e-6, plan.projRadius || (plan.width / 2));
+      var tv = Math.asin(Math.max(-1, Math.min(1, xNorm * tr.wMM / r)));
+      return ((tv / (2 * Math.PI) + (yawRad || 0) / (2 * Math.PI)) % 1 + 1) % 1;
+    }
+    if (plan.mode === 'curved' && plan.curveRadius > 1e-6) {
+      var th = Math.asin(Math.max(-1, Math.min(1, xNorm * tr.wMM / plan.curveRadius)));
+      return 0.5 + (th * plan.curveRadius) / Math.max(1e-6, plan.width);
+    }
+    return 0.5 + xNorm;
+  }
+
+  function renderFlat(thick, plan, size, opts) {
+    opts = opts || {};
+    var view = opts.view;
+    var res = shapeMask(plan, size, 26, view), tr = res.tr, mask = res.mask;
+    var min = Infinity, max = -Infinity, i;
+    for (i = 0; i < thick.data.length; i++) {
+      if (thick.data[i] < min) min = thick.data[i];
+      if (thick.data[i] > max) max = thick.data[i];
+    }
+    var span = Math.max(1e-6, max - min);
+    var out = newCanvas(size);
+    var yawRad = ((view && view.yaw !== undefined ? view.yaw : 24)) * Math.PI / 180;
+    // 双线性重采样: 直接按画布像素取值, 放大后不会一格一格的马赛克
+    var x0 = Math.max(0, tr.x0), x1 = Math.min(size, tr.x0 + tr.wPx);
+    var y0 = Math.max(0, tr.y0), y1 = Math.min(size, tr.y0 + tr.hPx);
+    for (var y = y0; y < y1; y++) {
+      var v = 1 - (y - tr.y0) / Math.max(1, tr.hPx - 1);
+      for (var x = x0; x < x1; x++) {
+        var o = (y * size + x) * 4;
+        if (!mask[y * size + x]) continue;
+        var xNorm = (x + 0.5 - tr.x0) / Math.max(1, tr.wPx) - 0.5;
+        var u = modelU(plan, tr, xNorm, yawRad);
+        if (u < 0 || u > 1) continue;
+        var t = sampleImage(thick, u, v);
+        var g = 255 * (1 - (t - min) / span);
+        out[o] = g; out[o + 1] = g; out[o + 2] = g; out[o + 3] = 255;
+      }
+    }
+    // 遮罩外的区域保持背景(缩放/平移后角落可能出现)
+    var bg = newCanvas(size);
+    for (i = 0; i < size * size; i++) if (!mask[i]) {
+      out[i * 4] = bg[i * 4]; out[i * 4 + 1] = bg[i * 4 + 1];
+      out[i * 4 + 2] = bg[i * 4 + 2]; out[i * 4 + 3] = 255;
+    }
+    drawOutline(out, size, plan, tr, [120, 120, 130]);
+    return {width:size, height:size, data:out, meta:{tr:tr}};
+  }
+
+  function renderBacklight(thick, plan, size, opts) {
+    opts = opts || {};
+    var intensity = opts.intensity === undefined ? 1 : opts.intensity;
+    var light = opts.lightColor || [255, 240, 214];
+    var glow = opts.glow === undefined ? true : opts.glow;
+    var view = opts.view;
+    var res = shapeMask(plan, size, 26, view), tr = res.tr, mask = res.mask, i;
+    var min = Infinity, max = -Infinity;
+    for (i = 0; i < thick.data.length; i++) {
+      if (thick.data[i] < min) min = thick.data[i];
+      if (thick.data[i] > max) max = thick.data[i];
+    }
+    var span = Math.max(1e-6, max - min), k = 2.2;
+    var trans = new Float32Array(thick.data.length), tmin = Infinity, tmax = -Infinity;
+    for (i = 0; i < trans.length; i++) {
+      var norm = (thick.data[i] - min) / span;
+      var val = Math.exp(-k * norm);
+      trans[i] = val;
+      if (val < tmin) tmin = val;
+      if (val > tmax) tmax = val;
+    }
+    var tspan = Math.max(1e-6, tmax - tmin);
+    for (i = 0; i < trans.length; i++)
+      trans[i] = Math.pow((trans[i] - tmin) / tspan, 0.85) * intensity;
+    var out = new Uint8ClampedArray(size * size * 4);
+    for (i = 0; i < size * size; i++) { out[i * 4] = 6; out[i * 4 + 1] = 6; out[i * 4 + 2] = 8; out[i * 4 + 3] = 255; }
+    // 双线性重采样到画布像素(放大后仍然平滑)
+    var tile = new Float32Array(size * size * 3);
+    var ty0 = Math.max(0, tr.y0), ty1 = Math.min(size, tr.y0 + tr.hPx);
+    var tx0 = Math.max(0, tr.x0), tx1 = Math.min(size, tr.x0 + tr.wPx);
+    var yawRad = ((view && view.yaw !== undefined ? view.yaw : 24)) * Math.PI / 180;
+    for (var y = ty0; y < ty1; y++) {
+      var v = 1 - (y - tr.y0) / Math.max(1, tr.hPx - 1);
+      for (var x = tx0; x < tx1; x++) {
+        var xNorm = (x + 0.5 - tr.x0) / Math.max(1, tr.wPx) - 0.5;
+        var u = modelU(plan, tr, xNorm, yawRad);
+        if (u < 0 || u > 1) continue;
+        var t = sampleImage({w:thick.w, h:thick.h, data:trans}, u, v);
+        var o = (y * size + x) * 3;
+        tile[o] = t * light[0]; tile[o + 1] = t * light[1]; tile[o + 2] = t * light[2];
+      }
+    }
+    var soft = glow ? boxBlurRGB(tile, size, size, Math.max(2, Math.round(size / 140))) : null;
+    for (y = 0; y < size; y++) for (x = 0; x < size; x++) {
+      if (!mask[y * size + x]) continue;
+      var o2 = (y * size + x) * 4;
+      var src = (y * size + x) * 3;
+      if (soft) {
+        // 与 Python 版保持一致: 原图占 55%, 光晕占 45%(之前写反了, 会放大孤立黑点)
+        out[o2] = 0.55 * tile[src] + 0.45 * soft[src];
+        out[o2 + 1] = 0.55 * tile[src + 1] + 0.45 * soft[src + 1];
+        out[o2 + 2] = 0.55 * tile[src + 2] + 0.45 * soft[src + 2];
+      } else {
+        out[o2] = tile[src]; out[o2 + 1] = tile[src + 1]; out[o2 + 2] = tile[src + 2];
+      }
+      out[o2 + 3] = 255;
+    }
+    drawOutline(out, size, plan, tr, [70, 70, 78]);
+    return {width:size, height:size, data:out, meta:{tr:tr}};
+  }
+
+  function boxBlurRGB(src, w, h, r) {
+    if (r < 1) return src;
+    var tmp = new Float32Array(w * h * 3), out = new Float32Array(w * h * 3), i, x, y, dx, dy;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var acc = [0, 0, 0], cnt = 0;
+      for (dx = -r; dx <= r; dx++) {
+        var xx = Math.min(w - 1, Math.max(0, x + dx));
+        var o = (y * w + xx) * 3;
+        acc[0] += src[o]; acc[1] += src[o + 1]; acc[2] += src[o + 2]; cnt++;
+      }
+      var o2 = (y * w + x) * 3;
+      tmp[o2] = acc[0] / cnt; tmp[o2 + 1] = acc[1] / cnt; tmp[o2 + 2] = acc[2] / cnt;
+    }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var acc2 = [0, 0, 0], cnt2 = 0;
+      for (dy = -r; dy <= r; dy++) {
+        var yy = Math.min(h - 1, Math.max(0, y + dy));
+        var o3 = (yy * w + x) * 3;
+        acc2[0] += tmp[o3]; acc2[1] += tmp[o3 + 1]; acc2[2] += tmp[o3 + 2]; cnt2++;
+      }
+      var o4 = (y * w + x) * 3;
+      out[o4] = acc2[0] / cnt2; out[o4 + 1] = acc2[1] / cnt2; out[o4 + 2] = acc2[2] / cnt2;
+    }
+    return out;
+  }
+
+  function drawOutline(buf, size, plan, tr, color) {
+    if (plan.mode === 'circular') {
+      var cx = tr.x0 + tr.wPx / 2, cy = tr.y0 + tr.hPx / 2;
+      var rx = tr.wPx / 2, ry = tr.hPx / 2;
+      ellipse(buf, size, cx, cy, rx, ry, color);
+      if (plan.holeRadius > 1e-9) {
+        var k = plan.holeRadius / Math.max(1e-9, plan.diskRadius);
+        ellipse(buf, size, cx, cy, rx * k, ry * k, color);
+      }
+    } else {
+      rect(buf, size, tr.x0, tr.y0, tr.wPx, tr.hPx, color);
+    }
+  }
+
+  function ellipse(buf, size, cx, cy, rx, ry, color) {
+    var steps = Math.max(48, Math.round(2 * Math.PI * Math.max(rx, ry)));
+    for (var i = 0; i < steps; i++) {
+      var a = i * 2 * Math.PI / steps;
+      dot(buf, size, cx + rx * Math.cos(a), cy + ry * Math.sin(a), color);
+    }
+  }
+  function dot(buf, size, x, y, color) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    var o = (y * size + x) * 4;
+    buf[o] = color[0]; buf[o + 1] = color[1]; buf[o + 2] = color[2];
+  }
+  function circle(buf, size, cx, cy, r, color) {
+    var steps = Math.max(48, Math.round(2 * Math.PI * r));
+    for (var i = 0; i < steps; i++) {
+      var a = i * 2 * Math.PI / steps;
+      dot(buf, size, cx + r * Math.cos(a), cy + r * Math.sin(a), color);
+    }
+  }
+  function rect(buf, size, x0, y0, w, h, color) {
+    for (var x = 0; x < w; x++) { dot(buf, size, x0 + x, y0, color); dot(buf, size, x0 + x, y0 + h - 1, color); }
+    for (var y = 0; y < h; y++) { dot(buf, size, x0, y0 + y, color); dot(buf, size, x0 + w - 1, y0 + y, color); }
+  }
+
+  /* -------------------------------------------------------------- 3MF */
+  var CRC_TABLE = (function () {
+    var table = new Int32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      table[n] = c;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function buildModelXml(mesh, opts) {
+    opts = opts || {};
+    var precision = Math.min(6, Math.max(2, opts.precision === undefined ? 4 : opts.precision));
+    var v = mesh.verts, t = mesh.tris;
+    var parts = [];
+    parts.push('<?xml version="1.0" encoding="UTF-8"?>\n');
+    parts.push('<model unit="millimeter" xml:lang="en-US" ' +
+               'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">');
+    function meta(name, value) {
+      if (value === undefined || value === null || value === '') return;
+      parts.push('<metadata name="' + esc(name) + '">' + esc(String(value)) + '</metadata>');
+    }
+    meta('Application', 'Lithophane Studio Web 1.0');
+    meta('Title', opts.title || 'Lithophane');
+    meta('Designer', opts.author || '');
+    meta('Description', opts.description ||
+         ('Lithophane ' + (mesh.meta.mode || 'flat') + ', ' + (t.length / 3) + ' triangles'));
+    meta('CreationDate', new Date().toISOString().slice(0, 19));
+    parts.push('<resources><object id="1" type="model"><mesh><vertices>');
+    var i, line = [];
+    for (i = 0; i < v.length; i += 3) {
+      line.push('<vertex x="' + v[i].toFixed(precision) + '" y="' + v[i + 1].toFixed(precision) +
+                '" z="' + v[i + 2].toFixed(precision) + '"/>');
+      if (line.length >= 20000) { parts.push(line.join('\n')); parts.push('\n'); line = []; }
+    }
+    if (line.length) parts.push(line.join('\n'));
+    parts.push('</vertices><triangles>');
+    line = [];
+    for (i = 0; i < t.length; i += 3) {
+      line.push('<triangle v1="' + t[i] + '" v2="' + t[i + 1] + '" v3="' + t[i + 2] + '"/>');
+      if (line.length >= 40000) { parts.push(line.join('\n')); parts.push('\n'); line = []; }
+    }
+    if (line.length) parts.push(line.join('\n'));
+    parts.push('</triangles></mesh></object></resources>');
+    parts.push('<build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/></build></model>');
+    return parts.join('');
+  }
+  function esc(s) {
+    // 先删掉 XML 1.0 不允许的控制字符, 否则标题里混进它们会让整个 3MF 打不开
+    return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+  }
+
+  var CONTENT_TYPES = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' +
+    '</Types>';
+  var RELS = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Target="/3D/3dmodel.model" Id="rel0" ' +
+    'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+
+  function utf8(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
+    var out = [], i, c;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+      else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return new Uint8Array(out);
+  }
+
+  async function deflateRaw(bytes) {
+    if (typeof CompressionStream === 'undefined') return null;
+    try {
+      var cs = new CompressionStream('deflate-raw');
+      var stream = new Blob([bytes]).stream().pipeThrough(cs);
+      var buf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(buf);
+    } catch (e) { return null; }
+  }
+
+  function u16(view, off, val) { view.setUint16(off, val, true); }
+  function u32(view, off, val) { view.setUint32(off, val >>> 0, true); }
+
+  async function pack3mf(mesh, opts) {
+    opts = opts || {};
+    var compress = opts.compress !== false;
+    var xml = buildModelXml(mesh, opts);
+    var entries = [
+      {name:'[Content_Types].xml', data:utf8(CONTENT_TYPES)},
+      {name:'_rels/.rels', data:utf8(RELS)},
+      {name:'3D/3dmodel.model', data:utf8(xml)}
+    ];
+    var chunks = [], central = [], offset = 0, i;
+    var now = new Date();
+    var dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+    var dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+
+    for (i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      var raw = e.data, stored = raw, method = 0;
+      if (compress) {
+        var def = await deflateRaw(raw);
+        if (def && def.length < raw.length) { stored = def; method = 8; }
+      }
+      var nameBytes = utf8(e.name);
+      var crc = crc32(raw);
+      var local = new Uint8Array(30 + nameBytes.length);
+      var lv = new DataView(local.buffer);
+      u32(lv, 0, 0x04034b50); u16(lv, 4, 20); u16(lv, 6, 0x0800); u16(lv, 8, method);
+      u16(lv, 10, dosTime); u16(lv, 12, dosDate); u32(lv, 14, crc);
+      u32(lv, 18, stored.length); u32(lv, 22, raw.length);
+      u16(lv, 26, nameBytes.length); u16(lv, 28, 0);
+      local.set(nameBytes, 30);
+      chunks.push(local, stored);
+
+      var cd = new Uint8Array(46 + nameBytes.length);
+      var cv = new DataView(cd.buffer);
+      u32(cv, 0, 0x02014b50); u16(cv, 4, 20); u16(cv, 6, 20); u16(cv, 8, 0x0800);
+      u16(cv, 10, method); u16(cv, 12, dosTime); u16(cv, 14, dosDate); u32(cv, 16, crc);
+      u32(cv, 20, stored.length); u32(cv, 24, raw.length);
+      u16(cv, 28, nameBytes.length); u16(cv, 30, 0); u16(cv, 32, 0);
+      u16(cv, 34, 0); u16(cv, 36, 0); u32(cv, 38, 0); u32(cv, 42, offset);
+      cd.set(nameBytes, 46);
+      central.push(cd);
+      offset += local.length + stored.length;
+    }
+    var cdSize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var end = new Uint8Array(22);
+    var ev = new DataView(end.buffer);
+    u32(ev, 0, 0x06054b50); u16(ev, 4, 0); u16(ev, 6, 0);
+    u16(ev, 8, entries.length); u16(ev, 10, entries.length);
+    u32(ev, 12, cdSize); u32(ev, 16, offset); u16(ev, 20, 0);
+
+    var total = offset + cdSize + 22;
+    var out = new Uint8Array(total), pos = 0;
+    chunks.concat(central, [end]).forEach(function (c) {
+      out.set(c, pos); pos += c.length;
+    });
+    return {bytes:out, xmlBytes:utf8(xml).length, uncompressed:true,
+            compressed:(compress ? true : false)};
+  }
+
+  /* ------------------------------------------------- 3MF 自检(读回文件) */
+  function parseZipEntries(bytes) {
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var entries = [], i;
+    for (i = 0; i + 4 <= bytes.length; i++) {
+      if (dv.getUint32(i, true) === 0x02014b50) {
+        var method = dv.getUint16(i + 10, true);
+        var compSize = dv.getUint32(i + 20, true);
+        var uncompSize = dv.getUint32(i + 24, true);
+        var nameLen = dv.getUint16(i + 28, true);
+        var extraLen = dv.getUint16(i + 30, true);
+        var commentLen = dv.getUint16(i + 32, true);
+        var localOff = dv.getUint32(i + 42, true);
+        var name = new TextDecoder().decode(bytes.subarray(i + 46, i + 46 + nameLen));
+        var lnameLen = dv.getUint16(localOff + 26, true);
+        var lextraLen = dv.getUint16(localOff + 28, true);
+        var dataStart = localOff + 30 + lnameLen + lextraLen;
+        entries.push({name:name, method:method, compSize:compSize, uncompSize:uncompSize,
+                      data:bytes.subarray(dataStart, dataStart + compSize)});
+        i += 46 + nameLen + extraLen + commentLen - 1;
+      }
+    }
+    return entries;
+  }
+
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === 'undefined') return null;
+    try {
+      var ds = new DecompressionStream('deflate-raw');
+      var stream = new Blob([bytes]).stream().pipeThrough(ds);
+      var buf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(buf);
+    } catch (e) { return null; }
+  }
+
+  async function inspect3mf(bytes) {
+    var issues = [], info = {}, entries;
+    info.bytes = bytes.length;
+    if (bytes.length > 4 && new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true) !== 0x04034b50)
+      return {ok:false, issues:['不是合法的 ZIP/3MF 文件'], info:info};
+    entries = parseZipEntries(bytes);
+    info.parts = entries.map(function (e) { return e.name; });
+    var first = entries[0] ? entries[0].name : null;
+    if (first !== '[Content_Types].xml')
+      issues.push('[Content_Types].xml 不是包内第一个部件');
+    ['[Content_Types].xml', '_rels/.rels', '3D/3dmodel.model'].forEach(function (need) {
+      if (info.parts.indexOf(need) < 0) issues.push('缺少必备部件 ' + need);
+    });
+    if (issues.length) return {ok:false, issues:issues, info:info};
+    var model = entries.filter(function (e) { return e.name === '3D/3dmodel.model'; })[0];
+    var data = model.data;
+    if (model.method === 8) {
+      var inf = await inflateRaw(data);
+      if (!inf) return {ok:false, issues:['无法解压模型部件(当前环境不支持 deflate-raw)'], info:info};
+      data = inf;
+    }
+    var text = new TextDecoder().decode(data);
+    info.xmlBytes = data.length;
+    if (text.indexOf('unit="millimeter"') < 0) issues.push('unit 不是 millimeter');
+    if (text.indexOf('<build>') < 0) issues.push('缺少 <build>');
+    var vStart = text.indexOf('<vertices>'), vEnd = text.indexOf('</vertices>');
+    var tStart = text.indexOf('<triangles>'), tEnd = text.indexOf('</triangles>');
+    if (vStart < 0 || tStart < 0) return {ok:false, issues:['缺少 vertices/triangles'], info:info};
+    var vText = text.slice(vStart + 10, vEnd);
+    var tText = text.slice(tStart + 11, tEnd);
+    var vNums = vText.replace(/<vertex/g, ' ').replace(/[xyz]="/g, ' ')
+                      .replace(/"/g, ' ').replace(/\/>/g, ' ').trim().split(/\s+/).map(Number);
+    var tNums = tText.replace(/<triangle/g, ' ').replace(/v[123]="/g, ' ')
+                      .replace(/"/g, ' ').replace(/\/>/g, ' ').trim().split(/\s+/).map(Number);
+    if (vNums.length % 3 || tNums.length % 3) return {ok:false, issues:['数值个数异常'], info:info};
+    var nV = vNums.length / 3, nT = tNums.length / 3;
+    info.verts = nV; info.tris = nT;
+    var vEl = (vText.match(/<vertex/g) || []).length;
+    var tEl = (tText.match(/<triangle/g) || []).length;
+    if (vEl !== nV || tEl !== nT) issues.push('数值解析与元素个数不一致');
+    var round = {verts:Float64Array.from(vNums), tris:Int32Array.from(tNums), meta:{mode:'3mf'}};
+    var maxIdx = 0;
+    for (var i = 0; i < tNums.length; i++) if (tNums[i] > maxIdx) maxIdx = tNums[i];
+    if (maxIdx >= nV) issues.push('三角形索引越界');
+    else issues = issues.concat(meshIssues(round));
+    return {ok:issues.length === 0, issues:issues, info:info};
+  }
+
+  /* ------------------------------------------------------------ 预览调度 */
+  // 预览质量: 立体网格采样上限 / 2D 厚度图采样上限(比旧版高很多, 不再糊成马赛克)
+  var QUALITY_CAP = {low:120, medium:200, high:300};
+  var QUALITY_2D = {low:768, medium:1280, high:2048};
+
+  var _prepCache = {key:null, lum:null, res:null};
+
+  function prepareCached(lum, params, cap, needMesh, crop) {
+    var key = cap + '|' + needMesh + '|' + JSON.stringify(crop || null) + '|' +
+              JSON.stringify(params);
+    if (_prepCache.key === key && _prepCache.lum === lum) return _prepCache.res;
+    _prepCache = {key:key, lum:lum, res:prepare(lum, params, cap, needMesh, crop)};
+    return _prepCache.res;
+  }
+
+  function previewFor(lum, params, mode, size, opts) {
+    opts = opts || {};
+    var view = opts.view, fast = opts.fast, crop = opts.crop;
+    var q = QUALITY_CAP[params.preview_quality] ? params.preview_quality : 'medium';
+    // 预览分辨率不受模型采样密度限制(否则放大后会看到模型网格的格子), 直接用画质上限
+    var longMM = Math.max(params.width_mm, params.height_mm);
+    var cap = Math.min(QUALITY_2D[q], Math.max(320, Math.ceil(longMM * Math.max(10, params.px_per_mm))));
+    if (fast) cap = Math.max(320, Math.round(cap * 0.5));   // 拖动时先用低一档, 松手再全质量
+    var res = prepareCached(lum, params, cap, false, crop); // 连续着色不需要网格
+    if (mode === 'solid') return renderRelief(res.thickness, res.plan, size, {view:view});
+    if (mode === 'flat') return renderFlat(res.thickness, res.plan, size, {view:view});
+    if (mode === 'backlight')
+      return renderBacklight(res.thickness, res.plan, size,
+                             {intensity:params.light_intensity, view:view});
+    throw new Error('未知预览模式: ' + mode);
+  }
+
+  return {
+    PARAM_SPECS:PARAM_SPECS, SPEC:SPEC, defaultParams:defaultParams,
+    normalizeParams:normalizeParams, validateParams:validateParams, label:label,
+    rgbaToLuminance:rgbaToLuminance, resizeFit:resizeFit, gaussianBlur:gaussianBlur,
+    sizeLimits:sizeLimits, aspectOf:aspectOf, longEdge:longEdge,
+    fitSizeToAspect:fitSizeToAspect, autoFitSize:autoFitSize, scaledSize:scaledSize,
+    aspectMismatch:aspectMismatch,
+    normalizeCrop:normalizeCrop, cropIsFull:cropIsFull, cropSizePx:cropSizePx,
+    cropRectPx:cropRectPx, cropBoxPx:cropBoxPx, cropAspect:cropAspect,
+    cropLuminance:cropLuminance, describeCrop:describeCrop, FULL_CROP:FULL_CROP,
+    sharpen:sharpen, buildTexture:buildTexture, thicknessFromLuminance:thicknessFromLuminance,
+    sampleBilinear:sampleBilinear, analyze:analyze, bestFit:bestFit,
+    planGrid:planGrid, prepare:prepare, buildRectMesh:buildRectMesh, buildDiscMesh:buildDiscMesh,
+    meshIssues:meshIssues, renderSolid:renderSolid, renderFlat:renderFlat,
+    renderBacklight:renderBacklight, fitTransform:fitTransform, shapeMask:shapeMask,
+    buildModelXml:buildModelXml, pack3mf:pack3mf, inspect3mf:inspect3mf, crc32:crc32,
+    utf8:utf8, parseZipEntries:parseZipEntries, previewFor:previewFor,
+    prepareCached:prepareCached, sampleImage:sampleImage, renderRelief:renderRelief,
+    toStanding:toStanding, modelSizeMM:modelSizeMM, buildCylinderMesh:buildCylinderMesh,
+    sampleSeamless:sampleSeamless, modelU:modelU,
+    QUALITY_CAP:QUALITY_CAP, QUALITY_2D:QUALITY_2D
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = LITHO;
+/* ============================================================================
+ *  LITHO-CORE-END
+ * ==========================================================================*/
+
+
+/* ============================================================================
+ *  界面部分(依赖 DOM, Node 测试不会执行到这里)
+ * ==========================================================================*/
+(function () {
+  'use strict';
+  if (typeof document === 'undefined') return;
+
+  var state = {params:LITHO.defaultParams(), lum:null, mode:'solid', advanced:false,
+               fileName:'', busy:false, lastImage:null, lastMeta:null,
+               base:{w:100, h:100},       // 顶部滑条的基准尺寸(通常来自图片自动匹配)
+               crop:LITHO.FULL_CROP.slice(),  // 选区(局部放大): 整张图 = [0,0,1,1]
+               srcCanvas:null};            // 原图像素, 给选区窗口当底图
+  var el = function (id) { return document.getElementById(id); };
+  var cv = el('cv'), ctx = cv.getContext('2d');
+  var DEFAULT_VIEW = {yaw:32, pitch:20};
+  var view = {yaw:DEFAULT_VIEW.yaw, pitch:DEFAULT_VIEW.pitch, zoom:1, panX:0, panY:0};
+  var raf = (typeof requestAnimationFrame === 'function')
+    ? requestAnimationFrame : function (fn) { return setTimeout(fn, 16); };
+
+  function resetView() {
+    view.yaw = DEFAULT_VIEW.yaw; view.pitch = DEFAULT_VIEW.pitch;
+    view.zoom = 1; view.panX = 0; view.panY = 0;
+  }
+
+  var pendingDraw = false, wantFast = false;
+  function requestDraw(fast) {
+    if (fast) wantFast = true;
+    if (pendingDraw) return;
+    pendingDraw = true;
+    raf(function () {
+      pendingDraw = false;
+      var f = wantFast;
+      wantFast = false;
+      doPreview(f);
+    });
+  }
+
+  /* 画布分辨率跟随窗口, 并支持高分屏(devicePixelRatio), 这样放大后依然清晰 */
+  function resizeCanvas() {
+    var wrap = el('canvasWrap');
+    var availW = Math.max(420, ((wrap && wrap.clientWidth) || 900) - 8);
+    var availH = Math.max(420, ((wrap && wrap.clientHeight) || 660) - 8);
+    var side = Math.floor(Math.min(availW, availH, 1200));
+    var dpr = Math.min(2, Math.max(1, (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : 1)));
+    var px = Math.max(480, Math.round(side * dpr));
+    if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
+    cv.style.width = side + 'px';
+    cv.style.height = side + 'px';
+  }
+
+  /* ---- 参数面板 ---- */
+  function specRow(spec) {
+    var row = document.createElement('div');
+    row.className = 'row' + (spec.basic ? '' : ' adv');
+    row.id = 'row-' + spec.key;
+    var lab = document.createElement('label');
+    lab.textContent = spec.label;
+    row.appendChild(lab);
+    var hint = document.createElement('div');
+    hint.className = 'hint';
+    if (spec.kind === 'float' || spec.kind === 'int')
+      hint.textContent = '可调范围 ' + spec.min + ' ~ ' + spec.max + ' ' + (spec.unit || '') +
+                         (spec.help ? ' · ' + spec.help : '');
+    else if (spec.kind === 'choice')
+      hint.textContent = spec.choices.map(function (c) { return c[1]; }).join(' / ');
+    else if (spec.help) hint.textContent = spec.help;
+    if (hint.textContent) row.appendChild(hint);
+
+    var ctrl = document.createElement('div');
+    ctrl.className = 'ctrl';
+    if (spec.kind === 'float' || spec.kind === 'int') {
+      var range = document.createElement('input');
+      range.type = 'range'; range.min = spec.min; range.max = spec.max;
+      range.step = spec.kind === 'int' ? 1 : spec.step;
+      range.value = state.params[spec.key];
+      var num = document.createElement('input');
+      num.type = 'number'; num.min = spec.min; num.max = spec.max;
+      num.step = spec.kind === 'int' ? 1 : spec.step;
+      num.value = state.params[spec.key];
+      range.addEventListener('input', function () {
+        var v = parseFloat(range.value);
+        num.value = (spec.kind === 'int') ? Math.round(v) : v;
+        setParam(spec.key, v);
+      });
+      num.addEventListener('change', function () {
+        var v = parseFloat(num.value);
+        if (isNaN(v)) v = spec.def;
+        v = Math.max(spec.min, Math.min(spec.max, v));
+        num.value = v; range.value = v;
+        setParam(spec.key, v);
+      });
+      ctrl.appendChild(range); ctrl.appendChild(num);
+    } else if (spec.kind === 'bool') {
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!state.params[spec.key];
+      cb.addEventListener('change', function () { setParam(spec.key, cb.checked); });
+      ctrl.appendChild(cb);
+      var t = document.createElement('span'); t.textContent = '开启';
+      ctrl.appendChild(t);
+    } else if (spec.kind === 'choice') {
+      var sel = document.createElement('select');
+      spec.choices.forEach(function (c) {
+        var o = document.createElement('option');
+        o.value = c[0]; o.textContent = c[1];
+        if (state.params[spec.key] === c[0]) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', function () { setParam(spec.key, sel.value); });
+      ctrl.appendChild(sel);
+    } else {
+      var txt = document.createElement('input');
+      txt.type = 'text'; txt.value = state.params[spec.key];
+      txt.addEventListener('change', function () { setParam(spec.key, txt.value); });
+      ctrl.appendChild(txt);
+    }
+    row.appendChild(ctrl);
+    return row;
+  }
+
+  function buildPanel() {
+    var basic = el('basic'), adv = el('advanced');
+    LITHO.PARAM_SPECS.forEach(function (spec) {
+      (spec.basic ? basic : adv).appendChild(specRow(spec));
+    });
+  }
+
+  function syncPanel() {
+    LITHO.PARAM_SPECS.forEach(function (spec) {
+      var row = el('row-' + spec.key);
+      if (!row) return;
+      var v = state.params[spec.key];
+      var inputs = row.querySelectorAll('input,select');
+      inputs.forEach(function (inp) {
+        if (inp.type === 'checkbox') inp.checked = !!v;
+        else inp.value = v;
+      });
+      var disabled = (spec.key.indexOf('curve_') === 0 && state.params.output_mode !== 'curved') ||
+                     (spec.key === 'hole_mm' && state.params.output_mode !== 'circular') ||
+                     (spec.key === 'height_mm' && state.params.output_mode === 'circular');
+      row.style.opacity = disabled ? 0.45 : 1;
+      row.querySelectorAll('input,select').forEach(function (inp) { inp.disabled = disabled; });
+    });
+  }
+
+  function setParam(key, value) {
+    if (state.busy) return;
+    state.params[key] = value;
+    state.params = LITHO.normalizeParams(state.params);
+    syncPanel();
+    sizeBarSync();
+    schedulePreview();
+  }
+
+  /* ---- 最顶部的整体尺寸滑条: 按原图比例等比缩放, 连动下面的宽/高 ---- */
+  var sizeScaleEl = el('sizeScale'), sizeValEl = el('sizeVal');
+
+  function sizeBarSync() {
+    var p = state.params;
+    var longMM = LITHO.longEdge(p.width_mm, p.height_mm);
+    sizeScaleEl.value = longMM;
+    var cur = LITHO.aspectOf(p.width_mm, p.height_mm);
+    var base = LITHO.aspectOf(state.base.w, state.base.h);
+    var matched = Math.abs(cur - base) <= 0.01 * Math.max(1, base);
+    sizeValEl.textContent = '长边 ' + longMM + ' mm · 模型 ' + p.width_mm + '×' + p.height_mm +
+      ' mm · 比例 ' + cur.toFixed(2) + ':1 · ' +
+      (matched ? '已按原图比例匹配' : '手动比例（拖滑条回到原图比例）');
+  }
+
+  function applyLongEdge(longMM) {
+    var wh = LITHO.scaledSize(state.base.w, state.base.h, longMM, state.params.output_mode);
+    state.params = LITHO.normalizeParams(Object.assign({}, state.params,
+                                     {width_mm:wh[0], height_mm:wh[1]}));
+    syncPanel();
+    sizeBarSync();
+    schedulePreview();
+  }
+
+  function initSizeBar() {
+    var lim = LITHO.sizeLimits();
+    sizeScaleEl.min = lim.lo; sizeScaleEl.max = lim.hi; sizeScaleEl.step = 1;
+    sizeBarSync();
+  }
+
+  sizeScaleEl.addEventListener('input', function () {
+    applyLongEdge(parseFloat(sizeScaleEl.value));
+  });
+  sizeScaleEl.addEventListener('change', function () {
+    applyLongEdge(parseFloat(sizeScaleEl.value));
+  });
+
+  /* ---- 预览 ---- */
+  var previewTimer = null;
+  function schedulePreview(delay) {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(doPreview, delay === undefined ? 200 : delay);
+  }
+
+  function doPreview(fast) {
+    if (!state.lum) return;
+    var t0 = performance.now();
+    try {
+      var img = LITHO.previewFor(state.lum, state.params, state.mode, cv.width,
+                                 {view:view, fast:!!fast, crop:state.crop});
+      var id = ctx.createImageData(img.width, img.height);
+      id.data.set(img.data);
+      ctx.putImageData(id, 0, 0);
+      state.lastImage = img;
+      drawScale(img.meta);
+      var ms = performance.now() - t0;
+      el('pstat').textContent = (fast ? '拖动中 ' : '') + ms.toFixed(0) + ' ms · ' +
+                                cv.width + 'px';
+      updateInfo();
+    } catch (e) {
+      el('pstat').textContent = '预览失败';
+      el('info').innerHTML = '<span class="bad">预览失败: ' + e.message + '</span>';
+    }
+  }
+
+  /* ---- 鼠标交互: 左键拖动(立体=旋转, 平面/背光=平移) + 滚轮缩放 + 双击复位 ---- */
+  var drag = null;
+  function bindViewControls() {
+    el('btnView').addEventListener('click', function () { resetView(); requestDraw(false); });
+    cv.addEventListener('dblclick', function () { resetView(); requestDraw(false); });
+    cv.addEventListener('pointerdown', function (e) {
+      if (!state.lum || e.button !== 0) return;
+      drag = {x:e.clientX, y:e.clientY};
+      if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) {} }
+      cv.style.cursor = 'grabbing';
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX; drag.y = e.clientY;
+      if (state.mode === 'solid') {
+        view.yaw += dx * 0.45;
+        view.pitch = Math.max(-89, Math.min(89, view.pitch - dy * 0.45));
+      } else {
+        view.panX += dx; view.panY += dy;
+      }
+      requestDraw(true);          // 拖动时先用低一档质量, 松手后自动补全
+    });
+    function endDrag() {
+      if (!drag) return;
+      drag = null;
+      cv.style.cursor = 'grab';
+      requestDraw(false);
+    }
+    cv.addEventListener('pointerup', endDrag);
+    cv.addEventListener('pointercancel', endDrag);
+    cv.addEventListener('pointerleave', endDrag);
+    cv.addEventListener('wheel', function (e) {
+      if (!state.lum) return;
+      if (e.preventDefault) e.preventDefault();
+      var factor = Math.exp(-(e.deltaY || 0) * 0.0015);
+      view.zoom = Math.max(0.25, Math.min(12, view.zoom * factor));
+      requestDraw(true);
+      clearTimeout(state.zoomTimer);
+      state.zoomTimer = setTimeout(function () { requestDraw(false); }, 160);
+    }, {passive:false});
+    cv.style.cursor = 'grab';
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      var resizeTimer = null;
+      window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () { resizeCanvas(); requestDraw(false); }, 180);
+      });
+    }
+  }
+
+  function drawScale(meta) {
+    if (!meta || !meta.tr) return;
+    var tr = meta.tr, size = cv.width;
+    var target = size * 0.22, raw = target / tr.scale;
+    var nice = [1, 2, 5, 10, 20, 25, 50, 100, 200];
+    var mm = nice.reduce(function (a, b) { return Math.abs(b - raw) < Math.abs(a - raw) ? b : a; }, nice[0]);
+    var len = mm * tr.scale, x1 = size - 18, x0 = x1 - len, y = size - 16;
+    ctx.strokeStyle = '#aaaab4'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y);
+    ctx.moveTo(x0, y - 4); ctx.lineTo(x0, y + 4);
+    ctx.moveTo(x1, y - 4); ctx.lineTo(x1, y + 4); ctx.stroke();
+    ctx.fillStyle = '#aaaab4'; ctx.font = '12px sans-serif';
+    ctx.fillText(mm + ' mm', (x0 + x1) / 2 - 16, y - 6);
+  }
+
+  function updateInfo() {
+    var p = state.params;
+    var modeText = LITHO.label('output_mode', p.output_mode);
+    var txt = '预览: ' + ({solid:'立体', flat:'平面', backlight:'背光'}[state.mode]) +
+              '　|　成型: ' + modeText +
+              '　|　尺寸: ' + p.width_mm + '×' + p.height_mm + ' mm' +
+              '　|　厚度: ' + p.min_thickness + '~' + p.max_thickness + ' mm' +
+              '　|　细节: ' + p.px_per_mm + ' px/mm';
+    if (!LITHO.cropIsFull(state.crop) && state.lum)
+      txt += '<br>选区(局部放大): ' + LITHO.describeCrop(state.crop, state.lum.w, state.lum.h);
+    if (state.lastResult) {
+      var st = state.lastResult;
+      txt += '<br>成型网格: ' + st.plan.rows + '×' + st.plan.cols +
+             '　三角面: ' + (st.mesh.tris.length / 3).toLocaleString() +
+             '　→　3MF ' + (state.lastSize / 1048576).toFixed(2) + ' MB';
+    }
+    el('info').innerHTML = txt;
+  }
+
+  /* ---- 选区(局部放大): 在图上拖一个框, 只把这一块做成浮雕 ---- */
+  var cropEl = el('cropOverlay'), cropCv = el('cropCv'), cropBtn = el('btnCrop');
+  var cropCtx = cropCv.getContext('2d');
+  var MAX_CROP_W = 760, MAX_CROP_H = 520, MAX_CROP_ZOOM = 3, MIN_CROP_DISP = 12;
+  var RATIO_BUTTONS = [['free', null], ['1-1', 1], ['4-3', 4 / 3], ['3-2', 1.5],
+                       ['16-9', 16 / 9]];
+  var cropUI = {open:false, ratio:null, rect:[0, 0, 0, 0], dispW:0, dispH:0, drag:null};
+
+  function cropClampRect(rect) {
+    var x0 = Math.min(rect[0], rect[2]), y0 = Math.min(rect[1], rect[3]);
+    var x1 = Math.max(rect[0], rect[2]), y1 = Math.max(rect[1], rect[3]);
+    var minPx = Math.min(MIN_CROP_DISP, cropUI.dispW, cropUI.dispH);
+    if (cropUI.ratio) {
+      // 锁比例: 以请求矩形的中心为准, 取「能放进画布、不超过请求尺寸」的同比例矩形;
+      // 先夹中心再定大小, 这样夹边之后比例依然精确成立。
+      var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      var w = Math.max(x1 - x0, (y1 - y0) * cropUI.ratio);
+      w = Math.max(minPx, Math.min(w, cropUI.dispW, cropUI.dispH * cropUI.ratio));
+      var h = w / cropUI.ratio;
+      cx = Math.min(cropUI.dispW - w / 2, Math.max(w / 2, cx));
+      cy = Math.min(cropUI.dispH - h / 2, Math.max(h / 2, cy));
+      return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+    }
+    if (x1 - x0 < minPx) x1 = x0 + minPx;
+    if (y1 - y0 < minPx) y1 = y0 + minPx;
+    x0 = Math.min(Math.max(0, x0), cropUI.dispW - minPx);
+    y0 = Math.min(Math.max(0, y0), cropUI.dispH - minPx);
+    x1 = Math.min(cropUI.dispW, Math.max(x1, x0 + minPx));
+    y1 = Math.min(cropUI.dispH, Math.max(y1, y0 + minPx));
+    return [x0, y0, x1, y1];
+  }
+
+  function cropToNorm() {
+    var r = cropUI.rect;
+    return LITHO.normalizeCrop([r[0] / cropUI.dispW, r[1] / cropUI.dispH,
+                                (r[2] - r[0]) / cropUI.dispW, (r[3] - r[1]) / cropUI.dispH]);
+  }
+
+  function setCropRect(rect) {
+    cropUI.rect = cropClampRect(rect);
+    cropDraw();
+    cropInfo();
+  }
+
+  function cropInfo() {
+    var c = cropToNorm();
+    el('cropInfo').textContent = LITHO.cropIsFull(c) ? '选区 = 整张图（不裁剪）'
+      : LITHO.describeCrop(c, state.lum.w, state.lum.h);
+    return c;
+  }
+
+  function cropDraw() {
+    if (!cropUI.dispW) return;
+    var r = cropUI.rect;
+    cropCtx.clearRect(0, 0, cropUI.dispW, cropUI.dispH);
+    if (state.srcCanvas) cropCtx.drawImage(state.srcCanvas, 0, 0, cropUI.dispW, cropUI.dispH);
+    cropCtx.fillStyle = 'rgba(0,0,0,.55)';                     // 选区外压暗
+    [[0, 0, cropUI.dispW, r[1]], [0, r[3], cropUI.dispW, cropUI.dispH - r[3]],
+     [0, r[1], r[0], r[3] - r[1]], [r[2], r[1], cropUI.dispW - r[2], r[3] - r[1]]]
+      .forEach(function (d) {
+        if (d[2] > 0.5 && d[3] > 0.5) cropCtx.fillRect(d[0], d[1], d[2], d[3]);
+      });
+    cropCtx.strokeStyle = 'rgba(255,255,255,.5)'; cropCtx.lineWidth = 1;
+    [1, 2].forEach(function (k) {                              // 三分线
+      var gx = r[0] + (r[2] - r[0]) * k / 3, gy = r[1] + (r[3] - r[1]) * k / 3;
+      cropCtx.beginPath();
+      cropCtx.moveTo(gx, r[1]); cropCtx.lineTo(gx, r[3]);
+      cropCtx.moveTo(r[0], gy); cropCtx.lineTo(r[2], gy);
+      cropCtx.stroke();
+    });
+    cropCtx.strokeStyle = '#3d8bfd'; cropCtx.lineWidth = 2;
+    cropCtx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    cropCtx.fillStyle = '#3d8bfd';                             // 八个手柄
+    var hs = 5, mx = (r[0] + r[2]) / 2, my = (r[1] + r[3]) / 2;
+    [[r[0], r[1]], [mx, r[1]], [r[2], r[1]], [r[2], my], [r[2], r[3]], [mx, r[3]],
+     [r[0], r[3]], [r[0], my]].forEach(function (p) {
+      cropCtx.fillRect(p[0] - hs, p[1] - hs, hs * 2, hs * 2);
+    });
+  }
+
+  function cropRatioPaint() {
+    RATIO_BUTTONS.forEach(function (b) {
+      var node = el('cropR-' + b[0]);
+      if (node) node.classList.toggle('active', b[1] === cropUI.ratio);
+    });
+  }
+
+  function cropSetRatio(r) {
+    cropUI.ratio = r;
+    cropRatioPaint();
+    setCropRect(cropUI.rect);
+  }
+
+  function cropHit(x, y) {
+    var r = cropUI.rect, mx = (r[0] + r[2]) / 2, my = (r[1] + r[3]) / 2, hr = 8;
+    var handles = {'nw':[r[0], r[1]], 'n':[mx, r[1]], 'ne':[r[2], r[1]], 'e':[r[2], my],
+                   'se':[r[2], r[3]], 's':[mx, r[3]], 'sw':[r[0], r[3]], 'w':[r[0], my]};
+    for (var name in handles) {
+      var p = handles[name];
+      if (Math.abs(x - p[0]) <= hr && Math.abs(y - p[1]) <= hr) return name;
+    }
+    if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) return 'move';
+    return 'new';
+  }
+
+  function cropPos(e) {
+    if (typeof e.offsetX === 'number') return [e.offsetX, e.offsetY];
+    var box = cropCv.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  }
+
+  function cropOpen() {
+    if (!state.lum) { alert('请先点「载入图片」选择一张图片。'); return; }
+    var iw = state.lum.w, ih = state.lum.h;
+    var scale = Math.min(MAX_CROP_W / iw, MAX_CROP_H / ih, MAX_CROP_ZOOM);
+    cropUI.dispW = Math.max(24, Math.round(iw * scale));
+    cropUI.dispH = Math.max(24, Math.round(ih * scale));
+    cropCv.width = cropUI.dispW; cropCv.height = cropUI.dispH;
+    cropCv.style.width = cropUI.dispW + 'px';
+    cropCv.style.height = cropUI.dispH + 'px';
+    var r0 = LITHO.cropRectPx(iw, ih, state.crop);
+    cropUI.ratio = null;
+    cropRatioPaint();
+    cropUI.open = true;
+    cropEl.classList.add('show');
+    setCropRect([r0[0] * scale, r0[1] * scale, (r0[0] + r0[2]) * scale,
+                 (r0[1] + r0[3]) * scale]);
+  }
+
+  function cropClose() {
+    cropUI.open = false;
+    cropUI.drag = null;
+    cropEl.classList.remove('show');
+  }
+
+  function cropBtnPaint() {
+    if (!cropBtn) return;
+    var c = LITHO.normalizeCrop(state.crop);
+    cropBtn.textContent = LITHO.cropIsFull(c)
+      ? '✂ 选区（局部放大）'
+      : '✂ 选区 ' + Math.round(c[2] * 100) + '%×' + Math.round(c[3] * 100) + '%';
+  }
+
+  /* 应用选区: 只保留这一块, 并按这一块的比例重新匹配模型尺寸; 长边(整体大小)不变 */
+  function applyCropRegion(c) {
+    state.crop = LITHO.normalizeCrop(c);
+    cropBtnPaint();
+    if (!state.lum) return;
+    var wh = LITHO.cropSizePx(state.lum.w, state.lum.h, state.crop);
+    var fit = LITHO.autoFitSize(wh[0], wh[1], state.params);
+    state.base = {w:fit[0], h:fit[1]};
+    state.params = LITHO.normalizeParams(Object.assign({}, state.params,
+                                      {width_mm:fit[0], height_mm:fit[1]}));
+    syncPanel(); sizeBarSync(); updateInfo(); schedulePreview(30);
+    setStatus('已应用选区：' + LITHO.describeCrop(state.crop, state.lum.w, state.lum.h) +
+              ' · 模型尺寸 ' + fit[0] + '×' + fit[1] + ' mm（整体尺寸滑条照旧可用）');
+  }
+
+  cropBtn.addEventListener('click', cropOpen);
+  el('cropCancel').addEventListener('click', cropClose);
+  el('cropFull').addEventListener('click', function () {
+    cropUI.ratio = null;
+    cropRatioPaint();
+    setCropRect([0, 0, cropUI.dispW, cropUI.dispH]);
+  });
+  el('cropOk').addEventListener('click', function () {
+    var c = cropToNorm();
+    cropClose();
+    applyCropRegion(c);
+  });
+  RATIO_BUTTONS.forEach(function (b) {
+    var node = el('cropR-' + b[0]);
+    if (node) node.addEventListener('click', function () { cropSetRatio(b[1]); });
+  });
+  cropCv.addEventListener('pointerdown', function (e) {
+    if (!cropUI.open) return;
+    var p = cropPos(e);
+    cropUI.drag = {mode:cropHit(p[0], p[1]), x:p[0], y:p[1], start:cropUI.rect.slice()};
+    if (cropCv.setPointerCapture) { try { cropCv.setPointerCapture(e.pointerId); } catch (err) {} }
+    if (e.preventDefault) e.preventDefault();
+  });
+  cropCv.addEventListener('pointermove', function (e) {
+    if (!cropUI.open || !cropUI.drag) return;
+    var p = cropPos(e), d = cropUI.drag;
+    var dx = p[0] - d.x, dy = p[1] - d.y;
+    if (d.mode === 'new') {
+      setCropRect([Math.min(d.x, p[0]), Math.min(d.y, p[1]),
+                   Math.max(d.x, p[0]), Math.max(d.y, p[1])]);
+      return;
+    }
+    if (d.mode === 'move') {
+      var w = d.start[2] - d.start[0], h = d.start[3] - d.start[1];
+      var nx = Math.min(cropUI.dispW - w, Math.max(0, d.start[0] + dx));
+      var ny = Math.min(cropUI.dispH - h, Math.max(0, d.start[1] + dy));
+      setCropRect([nx, ny, nx + w, ny + h]);
+      return;
+    }
+    var r = d.start.slice();
+    if (d.mode.indexOf('n') >= 0) r[1] = d.start[1] + dy;
+    if (d.mode.indexOf('s') >= 0) r[3] = d.start[3] + dy;
+    if (d.mode.indexOf('w') >= 0) r[0] = d.start[0] + dx;
+    if (d.mode.indexOf('e') >= 0) r[2] = d.start[2] + dx;
+    setCropRect(r);
+  });
+  cropCv.addEventListener('pointerup', function () { cropUI.drag = null; });
+  cropCv.addEventListener('pointercancel', function () { cropUI.drag = null; });
+
+  /* ---- 载入图片 ---- */
+  function loadFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var maxSide = 2000;
+        var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        var w = Math.max(2, Math.round(img.width * scale));
+        var h = Math.max(2, Math.round(img.height * scale));
+        var tmp = document.createElement('canvas');
+        tmp.width = w; tmp.height = h;
+        var tctx = tmp.getContext('2d');
+        tctx.fillStyle = '#fff'; tctx.fillRect(0, 0, w, h);   // 透明区域按白色(最薄)处理
+        tctx.drawImage(img, 0, 0, w, h);
+        var data = tctx.getImageData(0, 0, w, h).data;
+        state.lum = LITHO.rgbaToLuminance(data, w, h);
+        state.srcCanvas = tmp;                 // 给选区窗口当底图(和计算用的像素同一份)
+        state.crop = LITHO.FULL_CROP.slice();  // 换图片 = 选区回到整张图
+        cropBtnPaint();
+        state.fileName = file.name;
+        state.lastResult = null;
+        // 导入图片时自动匹配尺寸: 模型比例 = 原图比例, 既不裁切也不留白
+        var fit = LITHO.autoFitSize(state.lum.w, state.lum.h, state.params);
+        state.base = {w:fit[0], h:fit[1]};
+        state.params = LITHO.normalizeParams(Object.assign({}, state.params, {
+          width_mm:fit[0], height_mm:fit[1], fit_mode:'contain'
+        }));
+        syncPanel();
+        sizeBarSync();
+        el('drop').style.display = 'none';
+        cv.style.display = '';
+        resizeCanvas();
+        setStatus('已载入 ' + file.name + '（' + img.width + '×' + img.height +
+                  '）· 已按原图比例自动匹配尺寸 ' + fit[0] + '×' + fit[1] +
+                  ' mm · 需要局部放大就点「✂ 选区」');
+        schedulePreview(30);
+      };
+      img.onerror = function () { setStatus('❌ 无法解析这张图片', true); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setStatus(text, bad) {
+    var s = el('status');
+    s.innerHTML = bad ? '<span class="bad">' + text + '</span>' : text;
+  }
+
+  /* ---- 顶部按钮 ---- */
+  el('btnLoad').addEventListener('click', function () { el('file').click(); });
+  el('file').addEventListener('change', function (e) { loadFile(e.target.files[0]); });
+  el('btnReset').addEventListener('click', function () {
+    state.params = LITHO.defaultParams();
+    state.crop = LITHO.FULL_CROP.slice();      // 选区也一起还原
+    cropBtnPaint();
+    if (state.lum) {
+      // 有图片时尺寸回到"按原图比例自动匹配"的状态, 而不是硬邦邦的正方形
+      var fit = LITHO.autoFitSize(state.lum.w, state.lum.h, state.params);
+      state.base = {w:fit[0], h:fit[1]};
+      state.params = LITHO.normalizeParams(Object.assign({}, state.params, {
+        width_mm:fit[0], height_mm:fit[1]
+      }));
+    } else {
+      state.base = {w:state.params.width_mm, h:state.params.height_mm};
+    }
+    syncPanel(); sizeBarSync(); schedulePreview(30);
+    setStatus('已还原所有设置为默认值。');
+  });
+  el('btnBest').addEventListener('click', function () {
+    if (!state.lum) { alert('请先点「载入图片」选择一张图片。'); return; }
+    // 有选区时按选中的那一块统计特征(否则会被框外的内容带偏)
+    var stats = LITHO.analyze(LITHO.cropLuminance(state.lum, state.crop));
+    var out = LITHO.bestFit(stats, state.params);
+    state.params = out.params;
+    syncPanel(); sizeBarSync(); schedulePreview(30);
+    setStatus('已应用最佳设置。');
+    alert('一键匹配最佳设置\n\n' + out.reasons.map(function (r) { return '· ' + r; }).join('\n') +
+          '\n\n图片: ' + stats.width + '×' + stats.height + 'px，平均亮度 ' + stats.mean.toFixed(2) +
+          '，对比度 ' + stats.std.toFixed(2));
+  });
+  el('btnAdv').addEventListener('click', function () {
+    state.advanced = !state.advanced;
+    document.querySelectorAll('.adv').forEach(function (n) {
+      n.classList.toggle('show', state.advanced);
+    });
+    el('advHead').classList.toggle('show', state.advanced);
+    el('btnAdv').textContent = state.advanced ? '🔴 高级选项 ▴' : '🔴 高级选项 ▾';
+  });
+  document.querySelectorAll('#modes button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!b.dataset.mode) return;                 // 「重置视角」等按钮不参与模式切换
+      state.mode = b.dataset.mode;
+      view.panX = 0; view.panY = 0;
+      if (state.params.output_mode === 'circular') {   // 圆盘只有直径一个自由度
+        var side = LITHO.longEdge(state.params.width_mm, state.params.height_mm);
+        state.params = LITHO.normalizeParams(Object.assign({}, state.params,
+                                       {width_mm:side, height_mm:side}));
+        syncPanel(); sizeBarSync();
+      }
+      document.querySelectorAll('#modes button').forEach(function (x) {
+        if (x.dataset && x.dataset.mode) x.classList.toggle('active', x === b);
+      });
+      el('hint').textContent = (state.mode === 'solid')
+        ? '左键拖动旋转 · 滚轮缩放 · 双击复位'
+        : '左键拖动平移 · 滚轮缩放 · 双击复位';
+      schedulePreview(10);
+    });
+  });
+
+  /* ---- 生成 3MF ---- */
+  el('btnGen').addEventListener('click', async function () {
+    if (state.busy) return;
+    if (!state.lum) { alert('请先点「载入图片」选择一张图片。'); return; }
+    state.busy = true;
+    el('btnGen').disabled = true;
+    el('bar').style.display = 'block';
+    setStatus('正在生成网格…');
+    await new Promise(function (r) { setTimeout(r, 30); });
+    try {
+      var t0 = performance.now();
+      var res = LITHO.prepare(state.lum, state.params, null, true, state.crop);
+      setStatus('正在打包 3MF 并自检…');
+      await new Promise(function (r) { setTimeout(r, 30); });
+      var packed = await LITHO.pack3mf(res.mesh, {
+        title:state.params.title, precision:state.params.mesh_precision, compress:true
+      });
+      var report = await LITHO.inspect3mf(packed.bytes);
+      state.lastResult = res;
+      state.lastSize = packed.bytes.length;
+      var name = (state.fileName || 'lithophane').replace(/\.[^.]+$/, '') + '_lithophane.3mf';
+      download(packed.bytes, name);
+      var secs = ((performance.now() - t0) / 1000).toFixed(1);
+      var notes = (res.warnings && res.warnings.length)
+        ? '；提示: ' + res.warnings.join('；') : '';
+      if (report.ok) {
+        setStatus('✅ 已生成 ' + name + '（' + (packed.bytes.length / 1048576).toFixed(2) +
+                  ' MB / ' + (res.mesh.tris.length / 3).toLocaleString() + ' 三角面 / ' + secs +
+                  's），结构自检通过：封闭流形、法线朝外' + notes);
+      } else {
+        setStatus('⚠️ 已生成，但自检发现问题：' + report.issues.join('；'), true);
+      }
+      updateInfo();
+    } catch (e) {
+      setStatus('❌ 生成失败：' + e.message, true);
+    } finally {
+      state.busy = false;
+      el('btnGen').disabled = false;
+      el('bar').style.display = 'none';
+    }
+  });
+
+  function download(bytes, filename) {
+    var blob = new Blob([bytes], {type:'model/3mf'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  }
+
+  /* ---- 初始化 ---- */
+  buildPanel();
+  initSizeBar();
+  cropBtnPaint();
+  cv.style.display = 'none';
+  bindViewControls();
+  resizeCanvas();
+  setStatus('就绪 · 全部计算都在本机浏览器完成，图片不会上传');
+})();
+</script>
+</body>
+</html>
