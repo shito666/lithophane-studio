@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .i18n import T
 from .image_ops import thickness_from_luminance
 from .params import Params, normalize_params
 
@@ -132,13 +133,13 @@ def plan_grid(params: Params, cap: int | None = None) -> GridPlan:
         if p.curve_angle_deg > 0.01:
             angle = math.radians(min(170.0, float(p.curve_angle_deg)))
             radius = plan.width / max(1e-6, angle)
-            plan.notes.append(f"按张角 {p.curve_angle_deg:g}° 反算半径 {radius:.1f}mm")
+            plan.notes.append(T('按张角 {0:g}° 反算半径 {1:.1f}mm').format(p.curve_angle_deg, radius))
         else:
             angle = plan.width / radius
             if math.degrees(angle) > 170.0:
                 angle = math.radians(170.0)
                 radius = plan.width / angle
-                plan.notes.append("宽度/半径组合张角超过 170°, 已自动增大半径避免自相交")
+                plan.notes.append(T('宽度/半径组合张角超过 170°, 已自动增大半径避免自相交'))
         plan.curve_radius = radius
         plan.curve_angle = math.degrees(angle)
         plan.curve_direction = -1 if p.curve_direction == "in" else 1
@@ -196,7 +197,7 @@ def plan_grid(params: Params, cap: int | None = None) -> GridPlan:
     while (rows - 1) * (cols - 1) * 4 > p.max_triangles and max(rows, cols) > 16:
         rows = max(8, int(rows * 0.9))
         cols = max(8, int(cols * 0.9))
-        plan.notes.append("已按最大三角面数自动降低采样密度")
+        plan.notes.append(T('已按最大三角面数自动降低采样密度'))
     if cap:
         longest = max(rows, cols)
         if longest > cap:
@@ -493,7 +494,7 @@ def build_mesh(plan: GridPlan, texture: np.ndarray, params: Params) -> Mesh:
 
     if plan.mode == "circular":
         if abs(texture.shape[0] - texture.shape[1]) > 1:
-            raise ValueError("圆形模式的贴图必须是正方形")
+            raise ValueError(T('圆形模式的贴图必须是正方形'))
         mesh = _build_disc(plan, texture.astype(np.float32))
         mesh.meta.update({"min_thickness": float(p.min_thickness),
                           "max_thickness": float(p.max_thickness)})
@@ -519,23 +520,23 @@ def mesh_issues(mesh: Mesh, tol: float = 1e-6) -> list[str]:
     issues: list[str] = []
     v, t = mesh.vertices, mesh.triangles
     if t.shape[1] != 3:
-        issues.append("三角形数组形状错误")
+        issues.append(T('三角形数组形状错误'))
         return issues
     if t.min() < 0 or t.max() >= v.shape[0]:
-        issues.append("三角形索引越界")
+        issues.append(T('三角形索引越界'))
         return issues
 
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
     area2 = np.linalg.norm(np.cross(b - a, c - a), axis=1)
     if (area2 < tol).any():
-        issues.append(f"存在 {int((area2 < tol).sum())} 个退化(零面积)三角形")
+        issues.append(T('存在 {0} 个退化(零面积)三角形').format(int((area2 < tol).sum())))
 
     # 重复三角形用字典序排序比较(比 np.unique(axis=0) 快一个数量级)
     order = np.lexsort((t[:, 2], t[:, 1], t[:, 0]))
     ts = t[order]
     dup = int(np.all(ts[1:] == ts[:-1], axis=1).sum()) if ts.shape[0] > 1 else 0
     if dup:
-        issues.append(f"存在 {dup} 个重复三角形")
+        issues.append(T('存在 {0} 个重复三角形').format(dup))
 
     n = int(v.shape[0])
     edges = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]], axis=0).astype(np.int64)
@@ -543,7 +544,7 @@ def mesh_issues(mesh: Mesh, tol: float = 1e-6) -> list[str]:
     dkey = np.sort(edges[:, 0] * n + edges[:, 1])
     same = int((dkey[1:] == dkey[:-1]).sum()) if dkey.shape[0] > 1 else 0
     if same:
-        issues.append(f"有 {same} 条有向边被重复使用(法线不一致或非流形)")
+        issues.append(T('有 {0} 条有向边被重复使用(法线不一致或非流形)').format(same))
 
     # 无向边: 每条应恰好被两个面共享(否则模型不封闭)
     lo = np.minimum(edges[:, 0], edges[:, 1])
@@ -552,11 +553,11 @@ def mesh_issues(mesh: Mesh, tol: float = 1e-6) -> list[str]:
     uniq, counts = np.unique(ukey, return_counts=True)
     bad = int((counts != 2).sum())
     if bad:
-        issues.append(f"有 {bad} 条边不是恰好被两个面共享(模型不封闭)")
+        issues.append(T('有 {0} 条边不是恰好被两个面共享(模型不封闭)').format(bad))
 
     vol = mesh.volume()
     if vol <= 0:
-        issues.append(f"有向体积 {vol:.4f} <= 0, 法线朝向可能反了")
+        issues.append(T('有向体积 {0:.4f} <= 0, 法线朝向可能反了').format(vol))
     if v[:, 2].min() < -1e-6:
-        issues.append(f"存在 Z<0 的顶点 (zmin={v[:, 2].min():.4f}), 模型会陷入打印床")
+        issues.append(T('存在 Z<0 的顶点 (zmin={0:.4f}), 模型会陷入打印床').format(v[:, 2].min()))
     return issues

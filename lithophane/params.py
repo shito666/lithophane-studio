@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import asdict, dataclass, fields, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from typing import Any
+
+from .i18n import T
 
 __all__ = [
     "PARAM_SPECS", "SPEC_BY_KEY", "Params", "DEFAULT_PARAMS",
@@ -28,74 +30,72 @@ __all__ = [
 # kind: float / int / bool / choice / str
 PARAM_SPECS: list[dict[str, Any]] = [
     # -------- 基础参数 --------
-    dict(key="output_mode", label="输出模式", kind="choice", basic=True, default="flat",
-         choices=[("flat", "平面"), ("curved", "曲面"), ("circular", "圆形"),
-                  ("cylinder", "环形灯罩")],
-         help="平面=经典直板；曲面=弧面；圆形=圆盘(可开中心孔)；"
-              "环形灯罩=图片绕一圈的筒形灯罩(光从内部透出)。"),
-    dict(key="width_mm", label="宽度 / 圆盘直径", kind="float", basic=True, default=100.0,
+    dict(key="output_mode", label=T('输出模式'), kind="choice", basic=True, default="flat",
+         choices=[("flat", T('平面')), ("curved", T('曲面')), ("circular", T('圆形')),
+                  ("cylinder", T('环形灯罩'))],
+         help=T('平面=经典直板；曲面=弧面；圆形=圆盘(可开中心孔)；环形灯罩=图片绕一圈的筒形灯罩(光从内部透出)。')),
+    dict(key="width_mm", label=T('宽度 / 圆盘直径'), kind="float", basic=True, default=100.0,
          min=10.0, max=400.0, step=1.0, unit="mm",
-         help="曲面模式下指弧长(图片印在弧面上的实际宽度), 投影宽度会更小。"),
-    dict(key="height_mm", label="高度", kind="float", basic=True, default=100.0,
+         help=T('曲面模式下指弧长(图片印在弧面上的实际宽度), 投影宽度会更小。')),
+    dict(key="height_mm", label=T('高度'), kind="float", basic=True, default=100.0,
          min=10.0, max=400.0, step=1.0, unit="mm"),
-    dict(key="px_per_mm", label="细节密度", kind="float", basic=True, default=10.0,
-         min=0.5, max=16.0, step=0.25, unit="像素/mm",
-         help="每毫米的采样点数(=网格格子大小)。10 点/mm = 0.1mm 一格, 已经细过 0.4mm 喷嘴; "
-              "MakerWorld 约 5.5 点/mm。调太小切片软件里就是一块块格子。"),
-    dict(key="min_thickness", label="最薄处厚度", kind="float", basic=True, default=0.8,
+    dict(key="px_per_mm", label=T('细节密度'), kind="float", basic=True, default=10.0,
+         min=0.5, max=16.0, step=0.25, unit=T('像素/mm'),
+         help=T('每毫米的采样点数(=网格格子大小)。10 点/mm = 0.1mm 一格, 已经细过 0.4mm 喷嘴; MakerWorld 约 5.5 点/mm。调太小切片软件里就是一块块格子。')),
+    dict(key="min_thickness", label=T('最薄处厚度'), kind="float", basic=True, default=0.8,
          min=0.2, max=2.5, step=0.1, unit="mm",
-         help="白色/高光区域厚度。FDM 建议 ≥0.6, 光固化可到 0.3。"),
-    dict(key="max_thickness", label="最厚处厚度", kind="float", basic=True, default=3.0,
+         help=T('白色/高光区域厚度。FDM 建议 ≥0.6, 光固化可到 0.3。')),
+    dict(key="max_thickness", label=T('最厚处厚度'), kind="float", basic=True, default=3.0,
          min=0.4, max=8.0, step=0.1, unit="mm",
-         help="黑色/暗部厚度。太厚会明显发暗, 3mm 左右通常最通透。"),
-    dict(key="invert", label="反相(负片)", kind="bool", basic=True, default=False,
-         help="勾选后亮处变厚、暗处变薄。"),
-    dict(key="fit_mode", label="图片适配", kind="choice", basic=True, default="contain",
-         choices=[("contain", "完整适应(留白)"), ("cover", "裁剪填满"), ("stretch", "拉伸填满")]),
+         help=T('黑色/暗部厚度。太厚会明显发暗, 3mm 左右通常最通透。')),
+    dict(key="invert", label=T('反相(负片)'), kind="bool", basic=True, default=False,
+         help=T('勾选后亮处变厚、暗处变薄。')),
+    dict(key="fit_mode", label=T('图片适配'), kind="choice", basic=True, default="contain",
+         choices=[("contain", T('完整适应(留白)')), ("cover", T('裁剪填满')), ("stretch", T('拉伸填满'))]),
 
     # -------- 高级参数 --------
-    dict(key="border_mm", label="平面边框宽度", kind="float", advanced=True, default=0.0,
+    dict(key="border_mm", label=T('平面边框宽度'), kind="float", advanced=True, default=0.0,
          min=0.0, max=20.0, step=0.5, unit="mm",
-         help="外圈固定为「最薄厚度」的边框, 可防止边缘过薄翘边。"),
-    dict(key="brightness", label="亮度", kind="float", advanced=True, default=0.0,
+         help=T('外圈固定为「最薄厚度」的边框, 可防止边缘过薄翘边。')),
+    dict(key="brightness", label=T('亮度'), kind="float", advanced=True, default=0.0,
          min=-100.0, max=100.0, step=1.0),
-    dict(key="contrast", label="对比度", kind="float", advanced=True, default=0.0,
+    dict(key="contrast", label=T('对比度'), kind="float", advanced=True, default=0.0,
          min=-100.0, max=100.0, step=1.0),
-    dict(key="gamma", label="伽马", kind="float", advanced=True, default=1.0,
-         min=0.2, max=3.0, step=0.05, help=">1 提亮中间调, <1 压暗中间调。"),
-    dict(key="blur_px", label="平滑模糊", kind="float", advanced=True, default=0.0,
-         min=0.0, max=6.0, step=0.1, unit="采样像素"),
-    dict(key="sharpen", label="锐化", kind="float", advanced=True, default=0.0,
+    dict(key="gamma", label=T('伽马'), kind="float", advanced=True, default=1.0,
+         min=0.2, max=3.0, step=0.05, help=T('>1 提亮中间调, <1 压暗中间调。')),
+    dict(key="blur_px", label=T('平滑模糊'), kind="float", advanced=True, default=0.0,
+         min=0.0, max=6.0, step=0.1, unit=T('采样像素')),
+    dict(key="sharpen", label=T('锐化'), kind="float", advanced=True, default=0.0,
          min=0.0, max=2.0, step=0.05),
-    dict(key="rotate_180", label="旋转 180°", kind="bool", advanced=True, default=False),
-    dict(key="curve_radius_mm", label="曲面半径", kind="float", advanced=True, default=80.0,
-         min=15.0, max=500.0, step=1.0, unit="mm", help="越小越弯。"),
-    dict(key="curve_angle_deg", label="曲面张角", kind="float", advanced=True, default=0.0,
+    dict(key="rotate_180", label=T('旋转 180°'), kind="bool", advanced=True, default=False),
+    dict(key="curve_radius_mm", label=T('曲面半径'), kind="float", advanced=True, default=80.0,
+         min=15.0, max=500.0, step=1.0, unit="mm", help=T('越小越弯。')),
+    dict(key="curve_angle_deg", label=T('曲面张角'), kind="float", advanced=True, default=0.0,
          min=0.0, max=170.0, step=1.0, unit="°",
-         help="0 = 由「宽度 ÷ 曲面半径」自动计算；>0 时用张角反算半径(此时宽度受张角约束)。"),
-    dict(key="curve_direction", label="弯曲方向", kind="choice", advanced=True, default="out",
-         choices=[("out", "外凸"), ("in", "内凹")]),
-    dict(key="taper", label="灯罩锥度", kind="float", advanced=True, default=1.0,
+         help=T('0 = 由「宽度 ÷ 曲面半径」自动计算；>0 时用张角反算半径(此时宽度受张角约束)。')),
+    dict(key="curve_direction", label=T('弯曲方向'), kind="choice", advanced=True, default="out",
+         choices=[("out", T('外凸')), ("in", T('内凹'))]),
+    dict(key="taper", label=T('灯罩锥度'), kind="float", advanced=True, default=1.0,
          min=0.4, max=1.6, step=0.05,
-         help="顶部直径 ÷ 底部直径。1=直筒, >1=上大下小(喇叭形灯罩)。"),
-    dict(key="hole_mm", label="圆形中心孔直径", kind="float", advanced=True, default=0.0,
-         min=0.0, max=120.0, step=1.0, unit="mm", help="0 = 无孔；可穿灯座或挂绳。"),
-    dict(key="mesh_precision", label="坐标精度", kind="int", advanced=True, default=4,
-         min=2, max=6, unit="位小数"),
-    dict(key="max_triangles", label="最大三角面数", kind="int", advanced=True, default=6000000,
+         help=T('顶部直径 ÷ 底部直径。1=直筒, >1=上大下小(喇叭形灯罩)。')),
+    dict(key="hole_mm", label=T('圆形中心孔直径'), kind="float", advanced=True, default=0.0,
+         min=0.0, max=120.0, step=1.0, unit="mm", help=T('0 = 无孔；可穿灯座或挂绳。')),
+    dict(key="mesh_precision", label=T('坐标精度'), kind="int", advanced=True, default=4,
+         min=2, max=6, unit=T('位小数')),
+    dict(key="max_triangles", label=T('最大三角面数'), kind="int", advanced=True, default=6000000,
          min=10000, max=12000000, step=10000,
-         help="超过上限会自动降低采样密度(密度降了格子就变粗)。MakerWorld 的浮雕约 286 万面。"),
-    dict(key="standing", label="竖立摆放", kind="bool", advanced=True, default=False,
-         help="开启后模型直接竖着站在打印床上(和 MakerWorld 导出的一样), 省得在切片软件里再转一次。"),
-    dict(key="zip_compress", label="压缩 3MF 包", kind="bool", advanced=True, default=True),
-    dict(key="zip_level", label="压缩级别", kind="int", advanced=True, default=6,
+         help=T('超过上限会自动降低采样密度(密度降了格子就变粗)。MakerWorld 的浮雕约 286 万面。')),
+    dict(key="standing", label=T('竖立摆放'), kind="bool", advanced=True, default=False,
+         help=T('开启后模型直接竖着站在打印床上(和 MakerWorld 导出的一样), 省得在切片软件里再转一次。')),
+    dict(key="zip_compress", label=T('压缩 3MF 包'), kind="bool", advanced=True, default=True),
+    dict(key="zip_level", label=T('压缩级别'), kind="int", advanced=True, default=6,
          min=0, max=9),
-    dict(key="title", label="模型标题", kind="str", advanced=True, default="透光浮雕"),
-    dict(key="author", label="作者", kind="str", advanced=True, default=""),
-    dict(key="light_intensity", label="背光强度", kind="float", advanced=True, default=1.0,
-         min=0.2, max=2.0, step=0.05, help="仅影响「背光预览」的亮度。"),
-    dict(key="preview_quality", label="预览质量", kind="choice", advanced=True, default="medium",
-         choices=[("low", "低"), ("medium", "中"), ("high", "高")]),
+    dict(key="title", label=T('模型标题'), kind="str", advanced=True, default=T('透光浮雕')),
+    dict(key="author", label=T('作者'), kind="str", advanced=True, default=""),
+    dict(key="light_intensity", label=T('背光强度'), kind="float", advanced=True, default=1.0,
+         min=0.2, max=2.0, step=0.05, help=T('仅影响「背光预览」的亮度。')),
+    dict(key="preview_quality", label=T('预览质量'), kind="choice", advanced=True, default="medium",
+         choices=[("low", T('低')), ("medium", T('中')), ("high", T('高'))]),
 ]
 
 SPEC_BY_KEY: dict[str, dict[str, Any]] = {s["key"]: s for s in PARAM_SPECS}
@@ -132,7 +132,7 @@ class Params:
     standing: bool = False
     zip_compress: bool = True
     zip_level: int = 6
-    title: str = "透光浮雕"
+    title: str = field(default_factory=lambda: T('透光浮雕'))
     author: str = ""
     light_intensity: float = 1.0
     preview_quality: str = "medium"
@@ -151,9 +151,9 @@ class Params:
         if spec["kind"] == "choice":
             for val, text in spec["choices"]:
                 if val == value:
-                    return text
+                    return T(text)
         if spec["kind"] == "bool":
-            return "开" if value else "关"
+            return T('开') if value else T('关')
         unit = spec.get("unit", "")
         if spec["kind"] == "int":
             return f"{int(value)}{unit}"
@@ -177,7 +177,7 @@ def apply_overrides(params: Params, overrides: dict[str, Any]) -> Params:
     changes: dict[str, Any] = {}
     for key, raw in overrides.items():
         if key not in SPEC_BY_KEY:
-            raise KeyError(f"未知参数: {key}")
+            raise KeyError(T('未知参数: {0}').format(key))
         changes[key] = _coerce(SPEC_BY_KEY[key], raw)
     return params.copy(**changes)
 
@@ -191,7 +191,7 @@ def _coerce(spec: dict[str, Any], raw: Any) -> Any:
     if kind == "choice":
         valid = [c[0] for c in spec["choices"]]
         if raw not in valid:
-            raise ValueError(f"{spec['key']} 只能是 {valid} 之一, 收到 {raw!r}")
+            raise ValueError(T('{0} 只能是 {1} 之一, 收到 {2!r}').format(spec['key'], valid, raw))
         return raw
     if kind == "str":
         return str(raw)
@@ -211,26 +211,25 @@ def validate_params(params: Params) -> list[str]:
     """返回参数问题列表(供界面提示; 空列表 = 没问题)。生成前会做一次自动修正。"""
     issues: list[str] = []
     if params.min_thickness > params.max_thickness:
-        issues.append("最薄处厚度大于最厚处厚度, 已自动交换。")
+        issues.append(T('最薄处厚度大于最厚处厚度, 已自动交换。'))
     if params.output_mode == "circular":
         radius = params.width_mm / 2.0
         if params.hole_mm >= params.width_mm:
-            issues.append("中心孔直径必须小于圆盘直径, 已忽略中心孔。")
+            issues.append(T('中心孔直径必须小于圆盘直径, 已忽略中心孔。'))
         elif params.hole_mm / 2.0 > radius * 0.9:
-            issues.append("中心孔过大(超过半径的 90%), 已限制到安全值。")
+            issues.append(T('中心孔过大(超过半径的 90%), 已限制到安全值。'))
     if params.output_mode == "curved" and params.curve_angle_deg > 170:
-        issues.append("曲面张角超过 170°, 已限制。")
+        issues.append(T('曲面张角超过 170°, 已限制。'))
     if params.px_per_mm * max(params.width_mm, params.height_mm) > 2400:
-        issues.append("细节密度过高, 已按最大三角面数限制采样。")
+        issues.append(T('细节密度过高, 已按最大三角面数限制采样。'))
     if params.border_mm > 0 and params.output_mode in ("circular", "cylinder"):
-        issues.append("圆形/环形灯罩模式下「平面边框」不生效(它们没有直边可加边框)。")
+        issues.append(T('圆形/环形灯罩模式下「平面边框」不生效(它们没有直边可加边框)。'))
     if params.output_mode == "curved" and params.curve_angle_deg <= 0:
         angle = math.degrees(params.width_mm / max(1e-6, params.curve_radius_mm))
         if angle > 170:
-            issues.append(f"宽度 {params.width_mm:g}mm 配半径 {params.curve_radius_mm:g}mm "
-                          f"需要 {angle:.0f}° 张角(超过 170° 上限), 已自动增大半径。")
+            issues.append(T('宽度 {0:g}mm 配半径 {1:g}mm 需要 {2:.0f}° 张角(超过 170° 上限), 已自动增大半径。').format(params.width_mm, params.curve_radius_mm, angle))
     if params.max_thickness - params.min_thickness < 0.05:
-        issues.append("厚度区间几乎为零, 浮雕将不可见, 建议拉开到 1mm 以上。")
+        issues.append(T('厚度区间几乎为零, 浮雕将不可见, 建议拉开到 1mm 以上。'))
     return issues
 
 
@@ -465,14 +464,14 @@ def parse_crop(text) -> tuple[float, float, float, float] | None:
         return None
     parts = [p for p in re.split(r"[,\s;]+", raw) if p]
     if len(parts) != 4:
-        raise ValueError(f"选区需要 4 个数 (x,y,宽,高), 收到 {text!r}")
+        raise ValueError(T('选区需要 4 个数 (x,y,宽,高), 收到 {0!r}').format(text))
     vals: list[float] = []
     for part in parts:
         pct = part.endswith("%")
         try:
             v = float(part[:-1] if pct else part)
         except ValueError as exc:
-            raise ValueError(f"选区数值无法解析: {part!r}") from exc
+            raise ValueError(T('选区数值无法解析: {0!r}').format(part)) from exc
         vals.append(v / 100.0 if pct else v)
     return normalize_crop(vals)
 
@@ -480,15 +479,13 @@ def parse_crop(text) -> tuple[float, float, float, float] | None:
 def describe_crop(crop, img_w: float = 0, img_h: float = 0) -> str:
     """选区的中文说明(状态栏/命令行共用)。"""
     if crop_is_full(crop):
-        return "整张图"
+        return T('整张图')
     x, y, w, h = normalize_crop(crop)
-    text = (f"选区 宽 {w * 100:.0f}% × 高 {h * 100:.0f}% "
-            f"(左上 {x * 100:.0f}%, {y * 100:.0f}%) · "
-            f"放大 {1.0 / w:.1f}× 宽 / {1.0 / h:.1f}× 高")
+    text = (T('选区 宽 {0:.0f}% × 高 {1:.0f}% (左上 {2:.0f}%, {3:.0f}%) · 放大 {4:.1f}× 宽 / {5:.1f}× 高').format(w * 100, h * 100, x * 100, y * 100, 1.0 / w, 1.0 / h))
     if img_w and img_h:
         cw, ch = crop_size_px(img_w, img_h, crop)
         aspect = crop_aspect(img_w, img_h, crop)
-        text += f" · {cw}×{ch}px · 比例 {aspect:.2f}:1"
+        text += T(' · {0}×{1}px · 比例 {2:.2f}:1').format(cw, ch, aspect)
     return text
 
 
@@ -521,13 +518,13 @@ def best_fit_params(stats: dict[str, Any], base: Params | None = None) -> tuple[
     # 2) 输出模式
     if abs(aspect - 1.0) <= 0.06:
         mode = "circular"
-        reasons.append("图片接近正方形 → 使用【圆形】圆盘, 适合灯罩/摆件。")
+        reasons.append(T('图片接近正方形 → 使用【圆形】圆盘, 适合灯罩/摆件。'))
     elif aspect >= 1.5:
         mode = "curved"
-        reasons.append("图片为宽幅 → 使用【曲面】, 弧面更抗翘曲、也更贴合灯罩。")
+        reasons.append(T('图片为宽幅 → 使用【曲面】, 弧面更抗翘曲、也更贴合灯罩。'))
     else:
         mode = "flat"
-        reasons.append("图片比例适中 → 使用【平面】, 打印最稳、背面可直接贴灯板。")
+        reasons.append(T('图片比例适中 → 使用【平面】, 打印最稳、背面可直接贴灯板。'))
     changes["output_mode"] = mode
 
     if mode == "circular":
@@ -540,7 +537,7 @@ def best_fit_params(stats: dict[str, Any], base: Params | None = None) -> tuple[
         changes["curve_radius_mm"] = min(500.0, max(15.0, radius))
         changes["curve_angle_deg"] = 0.0
         changes["curve_direction"] = "out"
-        reasons.append(f"曲面半径按宽度自动取 {changes['curve_radius_mm']}mm(约 100° 左右张角)。")
+        reasons.append(T('曲面半径按宽度自动取 {0}mm(约 100° 左右张角)。').format(changes['curve_radius_mm']))
 
     # 3) 细节密度: 尽量保留原图信息, 但控制在可打印且文件不爆炸的范围
     long_mm = max(changes.get("width_mm", p.width_mm), changes.get("height_mm", p.height_mm))
@@ -554,7 +551,7 @@ def best_fit_params(stats: dict[str, Any], base: Params | None = None) -> tuple[
     samples_per_side = max(32.0, math.sqrt(max_tris / 4.0))
     ppm = min(ppm, samples_per_side / max(1.0, long_mm))
     changes["px_per_mm"] = round(max(0.75, min(10.0, ppm)) * 4) / 4  # 对齐到 0.25
-    reasons.append(f"细节密度 {changes['px_per_mm']} 像素/mm, 兼顾原图细节与文件体积。")
+    reasons.append(T('细节密度 {0} 像素/mm, 兼顾原图细节与文件体积。').format(changes['px_per_mm']))
 
     # 4) 厚度: 尺寸越大越厚; 对比度越低区间越大
     min_t = 0.6 + long_mm / 400.0
@@ -562,15 +559,15 @@ def best_fit_params(stats: dict[str, Any], base: Params | None = None) -> tuple[
     if std < 0.12:
         span = 3.0
         min_t = max(0.5, min_t - 0.1)
-        reasons.append("图片对比度偏低 → 拉大厚度区间, 让层次更明显。")
+        reasons.append(T('图片对比度偏低 → 拉大厚度区间, 让层次更明显。'))
     elif std > 0.32:
         span = 2.0
-        reasons.append("图片对比度很高 → 收窄厚度区间, 避免极端处差过大。")
+        reasons.append(T('图片对比度很高 → 收窄厚度区间, 避免极端处差过大。'))
     min_t = round(min(1.2, max(0.6, min_t)), 2)
     changes["min_thickness"] = min_t
     changes["max_thickness"] = round(min(5.0, min_t + span), 2)
     reasons.append(
-        f"厚度区间 {changes['min_thickness']}~{changes['max_thickness']}mm(尺寸越大越厚, 保证强度)。"
+        T('厚度区间 {0}~{1}mm(尺寸越大越厚, 保证强度)。').format(changes['min_thickness'], changes['max_thickness'])
     )
 
     # 5) 伽马补偿中间调
@@ -581,15 +578,15 @@ def best_fit_params(stats: dict[str, Any], base: Params | None = None) -> tuple[
         gamma = 1.0
     changes["gamma"] = round(gamma, 2)
     if abs(gamma - 1.0) > 0.05:
-        reasons.append(f"平均亮度 {mean:.2f} → 伽马补偿为 {changes['gamma']}, 中间调回到 0.5。")
+        reasons.append(T('平均亮度 {0:.2f} → 伽马补偿为 {1}, 中间调回到 0.5。').format(mean, changes['gamma']))
 
     # 6) 过曝/欠曝补偿
     if mean > 0.72:
         changes["brightness"] = -12.0
-        reasons.append("画面偏亮 → 亮度 -12, 避免整体过薄。")
+        reasons.append(T('画面偏亮 → 亮度 -12, 避免整体过薄。'))
     elif mean < 0.28:
         changes["brightness"] = 12.0
-        reasons.append("画面偏暗 → 亮度 +12, 避免整体过厚。")
+        reasons.append(T('画面偏暗 → 亮度 +12, 避免整体过厚。'))
     else:
         changes["brightness"] = 0.0
 
@@ -597,27 +594,27 @@ def best_fit_params(stats: dict[str, Any], base: Params | None = None) -> tuple[
     if detail > 0.14:
         changes["blur_px"] = 0.6
         changes["sharpen"] = 0.0
-        reasons.append("画面噪点较多 → 轻微平滑 (0.6) 去噪。")
+        reasons.append(T('画面噪点较多 → 轻微平滑 (0.6) 去噪。'))
     elif detail < 0.03:
         changes["sharpen"] = 0.6
         changes["blur_px"] = 0.0
-        reasons.append("画面偏软/细节少 → 锐化 0.6 提升清晰度。")
+        reasons.append(T('画面偏软/细节少 → 锐化 0.6 提升清晰度。'))
     else:
         changes["blur_px"] = 0.0
         changes["sharpen"] = 0.3
-        reasons.append("细节适中 → 锐化 0.3 提升浮雕边缘清晰度。")
+        reasons.append(T('细节适中 → 锐化 0.3 提升浮雕边缘清晰度。'))
 
     # 8) 其他
     changes["contrast"] = 0.0
     changes["border_mm"] = 2.0 if mode != "circular" else 0.0
     changes["fit_mode"] = "cover"
-    reasons.append("图片适配设为「裁剪填满」, 避免留白处出现刺眼的亮边。")
+    reasons.append(T('图片适配设为「裁剪填满」, 避免留白处出现刺眼的亮边。'))
     changes["invert"] = False
     changes["zip_compress"] = True
     changes["zip_level"] = 6
     changes["curve_angle_deg"] = changes.get("curve_angle_deg", 0.0)
     if changes["border_mm"]:
-        reasons.append("自动加 2mm 平面边框, 保护最薄的边缘。")
+        reasons.append(T('自动加 2mm 平面边框, 保护最薄的边缘。'))
 
     p = p.copy(**changes)
     return normalize_params(p), reasons

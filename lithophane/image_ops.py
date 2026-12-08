@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageOps
 
+from .i18n import T
 from .params import crop_box_px, crop_is_full
 
 __all__ = [
@@ -96,7 +97,7 @@ def luminance_from_array(arr: np.ndarray) -> np.ndarray:
     if a.ndim == 3:
         a = a[..., :3].mean(axis=2)
     if a.ndim != 2:
-        raise ValueError(f"期望 2D 图像数组, 实际维度 {a.ndim}")
+        raise ValueError(T('期望 2D 图像数组, 实际维度 {0}').format(a.ndim))
     return np.ascontiguousarray(np.flipud(normalize_to_unit(a)))
 
 
@@ -108,7 +109,7 @@ def crop_luminance(lum: np.ndarray, crop) -> np.ndarray:
     """
     a = np.asarray(lum, dtype=np.float32)
     if a.ndim != 2:
-        raise ValueError(f"亮度数组必须是 2D, 实际维度 {a.ndim}")
+        raise ValueError(T('亮度数组必须是 2D, 实际维度 {0}').format(a.ndim))
     if crop is None or crop_is_full(crop):
         return np.ascontiguousarray(a)
     h, w = a.shape[:2]
@@ -135,7 +136,7 @@ def resize_fit(lum: np.ndarray, out_w: int, out_h: int, mode: str = "contain",
         stretch  直接拉伸到目标尺寸
     """
     if out_w < 1 or out_h < 1:
-        raise ValueError("输出尺寸必须 >= 1")
+        raise ValueError(T('输出尺寸必须 >= 1'))
     src = _to_pil_f(lum)
     sw, sh = src.size
     if mode == "stretch":
@@ -156,7 +157,7 @@ def resize_fit(lum: np.ndarray, out_w: int, out_h: int, mode: str = "contain",
         canvas.paste(small, ((out_w - nw) // 2, (out_h - nh) // 2))
         return _from_pil_f(canvas)
 
-    raise ValueError(f"未知的适配模式: {mode!r}")
+    raise ValueError(T('未知的适配模式: {0!r}').format(mode))
 
 
 def gaussian_blur(arr: np.ndarray, radius: float) -> np.ndarray:

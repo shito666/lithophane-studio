@@ -23,6 +23,7 @@ import numpy as np
 
 from . import __version__
 from .geometry import Mesh
+from .i18n import T
 
 __all__ = ["build_model_xml", "write_3mf", "validate_3mf", "xml_safe",
            "CONTENT_TYPES", "RELS"]
@@ -87,7 +88,7 @@ def _triangle_block(t: np.ndarray) -> str:
     return buf.getvalue()
 
 
-def build_model_xml(mesh: Mesh, *, title: str = "透光浮雕", author: str = "",
+def build_model_xml(mesh: Mesh, *, title: str = T('透光浮雕'), author: str = "",
                     precision: int = 4, description: str = "",
                     object_id: int = 1) -> str:
     """生成 3D/3dmodel.model 内容。"""
@@ -129,7 +130,7 @@ def build_model_xml(mesh: Mesh, *, title: str = "透光浮雕", author: str = ""
     return head + _vertex_block(verts, precision) + tail
 
 
-def write_3mf(path: str, mesh: Mesh, *, title: str = "透光浮雕", author: str = "",
+def write_3mf(path: str, mesh: Mesh, *, title: str = T('透光浮雕'), author: str = "",
               precision: int = 4, compress: bool = True, level: int = 6,
               description: str = "") -> dict:
     """写出 3MF 文件, 返回报告 dict。"""
@@ -220,7 +221,7 @@ def _parse_xml(data: bytes, part: str, issues: list[str]):
         try:
             return LET.fromstring(data, parser=parser)
         except LET.XMLSyntaxError as exc:
-            issues.append(f"{part} XML 解析失败: {exc}")
+            issues.append(T('{0} XML 解析失败: {1}').format(part, exc))
             return None
     except ImportError:
         pass
@@ -230,7 +231,7 @@ def _parse_xml(data: bytes, part: str, issues: list[str]):
     try:
         return ET.fromstring(data)
     except ET.ParseError as exc:  # pragma: no cover - 只有写坏了才会触发
-        issues.append(f"{part} XML 解析失败: {exc}")
+        issues.append(T('{0} XML 解析失败: {1}').format(part, exc))
         return None
 
 
@@ -242,13 +243,13 @@ def validate_3mf(path: str, deep: bool = True) -> dict:
     issues: list[str] = []
     info: dict = {}
     if not os.path.exists(path):
-        return {"ok": False, "issues": [f"文件不存在: {path}"], "info": info}
+        return {"ok": False, "issues": [T('文件不存在: {0}').format(path)], "info": info}
 
     info["bytes"] = os.path.getsize(path)
     try:
         zf = zipfile.ZipFile(path)
     except zipfile.BadZipFile as exc:
-        return {"ok": False, "issues": [f"不是合法的 ZIP/3MF: {exc}"], "info": info}
+        return {"ok": False, "issues": [T('不是合法的 ZIP/3MF: {0}').format(exc)], "info": info}
 
     with zf:
         names = zf.namelist()
@@ -256,9 +257,9 @@ def validate_3mf(path: str, deep: bool = True) -> dict:
         # 1) 必备部件
         for required in ("[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"):
             if required not in names:
-                issues.append(f"缺少必备部件 {required}")
+                issues.append(T('缺少必备部件 {0}').format(required))
         if names and names[0] != "[Content_Types].xml":
-            issues.append("[Content_Types].xml 不是包内第一个部件(部分切片软件会拒绝)")
+            issues.append(T('[Content_Types].xml 不是包内第一个部件(部分切片软件会拒绝)'))
         if issues:
             return {"ok": False, "issues": issues, "info": info}
 
@@ -269,7 +270,7 @@ def validate_3mf(path: str, deep: bool = True) -> dict:
                 "{http://schemas.openxmlformats.org/package/2006/content-types}Default")}
             for ext in ("rels", "model"):
                 if ext not in exts:
-                    issues.append(f"[Content_Types].xml 缺少扩展名 {ext} 的声明")
+                    issues.append(T('[Content_Types].xml 缺少扩展名 {0} 的声明').format(ext))
 
         rels = _parse_xml(zf.read("_rels/.rels"), "_rels/.rels", issues)
         target = ""
@@ -278,7 +279,7 @@ def validate_3mf(path: str, deep: bool = True) -> dict:
                 if (rel.get("Type") or "").endswith("3dmodel"):
                     target = (rel.get("Target") or "").lstrip("/")
         if target != "3D/3dmodel.model":
-            issues.append(f"_rels/.rels 未正确指向 3D/3dmodel.model (实际 {target!r})")
+            issues.append(T('_rels/.rels 未正确指向 3D/3dmodel.model (实际 {0!r})').format(target))
 
         # 3) 模型
         raw = zf.read("3D/3dmodel.model")
@@ -287,31 +288,31 @@ def validate_3mf(path: str, deep: bool = True) -> dict:
         if root is None:
             return {"ok": False, "issues": issues, "info": info}
         if root.tag != f"{{{MODEL_NS}}}model":
-            issues.append(f"model 根节点命名空间不正确: {root.tag}")
+            issues.append(T('model 根节点命名空间不正确: {0}').format(root.tag))
         if root.get("unit") not in ("millimeter", "micron", "centimeter", "inch", "foot", "meter"):
-            issues.append(f"unit 非法: {root.get('unit')!r}")
+            issues.append(T('unit 非法: {0!r}').format(root.get('unit')))
         info["unit"] = root.get("unit")
 
         resources = root.find(f"{{{MODEL_NS}}}resources")
         if resources is None:
-            issues.append("缺少 <resources>")
+            issues.append(T('缺少 <resources>'))
             return {"ok": False, "issues": issues, "info": info}
         objects = resources.findall(f"{{{MODEL_NS}}}object")
         if not objects:
-            issues.append("没有 object")
+            issues.append(T('没有 object'))
             return {"ok": False, "issues": issues, "info": info}
 
         obj = objects[0]
         info["object_id"] = obj.get("id")
         mesh_el = obj.find(f"{{{MODEL_NS}}}mesh")
         if mesh_el is None:
-            issues.append("object 内缺少 <mesh>")
+            issues.append(T('object 内缺少 <mesh>'))
             return {"ok": False, "issues": issues, "info": info}
 
         v_el = mesh_el.find(f"{{{MODEL_NS}}}vertices")
         t_el = mesh_el.find(f"{{{MODEL_NS}}}triangles")
         if v_el is None or t_el is None:
-            issues.append("mesh 缺少 vertices/triangles")
+            issues.append(T('mesh 缺少 vertices/triangles'))
             return {"ok": False, "issues": issues, "info": info}
 
         # 直接对文件字节做快速数值抽取(几十万顶点时用 ElementTree 逐个取属性会慢 10 倍以上),
@@ -321,25 +322,24 @@ def validate_3mf(path: str, deep: bool = True) -> dict:
         verts = _extract_vertices(text)
         tris = _extract_triangles(text)
         if verts.shape[0] != n_v_el or tris.shape[0] != n_t_el:
-            issues.append(f"数值解析与 XML 元素个数不一致: "
-                          f"vertices {verts.shape[0]}/{n_v_el}, triangles {tris.shape[0]}/{n_t_el}")
+            issues.append(T('数值解析与 XML 元素个数不一致: vertices {0}/{1}, triangles {2}/{3}').format(verts.shape[0], n_v_el, tris.shape[0], n_t_el))
             return {"ok": False, "issues": issues, "info": info}
         info["verts"] = int(verts.shape[0])
         info["tris"] = int(tris.shape[0])
         if verts.size == 0 or tris.size == 0:
-            issues.append("顶点或三角形为空")
+            issues.append(T('顶点或三角形为空'))
             return {"ok": False, "issues": issues, "info": info}
         if tris.min() < 0 or tris.max() >= verts.shape[0]:
-            issues.append("三角形索引越界(1-based/0-based 搞反或数据损坏)")
+            issues.append(T('三角形索引越界(1-based/0-based 搞反或数据损坏)'))
             return {"ok": False, "issues": issues, "info": info}
 
         build = root.find(f"{{{MODEL_NS}}}build")
         if build is None or not build.findall(f"{{{MODEL_NS}}}item"):
-            issues.append("缺少 <build><item/></build>")
+            issues.append(T('缺少 <build><item/></build>'))
         else:
             item = build.findall(f"{{{MODEL_NS}}}item")[0]
             if item.get("objectid") != obj.get("id"):
-                issues.append("build/item 的 objectid 与 object 不匹配")
+                issues.append(T('build/item 的 objectid 与 object 不匹配'))
 
         if deep:
             from .geometry import Mesh as _Mesh, mesh_issues

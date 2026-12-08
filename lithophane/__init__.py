@@ -17,5 +17,5 @@
     * 模型背面位于 Z=0, 正面位于 Z=thickness, 保证模型平放在打印床上。
 """
 
-__version__ = "1.0.0"
+__version__ = "1.2.0"
 __all__ = ["image_ops", "params", "geometry", "threemf", "preview", "pipeline"]

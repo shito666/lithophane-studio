@@ -40,6 +40,7 @@ except ImportError:  # 极端情况下(目录被移动)也不至于崩
 
 from . import image_ops, pipeline, threemf
 from .crop_editor import CropEditor
+from .i18n import T
 from .params import (FULL_CROP, PARAM_SPECS, SIZE_KEYS, SPEC_BY_KEY, Params, aspect_of,
                      auto_fit_size, best_fit_params, crop_is_full, crop_size_px,
                      default_params, describe_crop, long_edge, normalize_crop,
@@ -121,7 +122,7 @@ class LithophaneApp:
         self._build_body()
         self._build_statusbar()
         self._refresh_widgets()
-        self._update_info("载入一张图片开始。支持 JPG / PNG / BMP / WebP / TIFF。")
+        self._update_info(T('载入一张图片开始。支持 JPG / PNG / BMP / WebP / TIFF。'))
 
         self.root.after(80, self._poll)
         if image_path:
@@ -131,7 +132,7 @@ class LithophaneApp:
     # 窗口与样式
     # ----------------------------------------------------------------------------------
     def _setup_window(self) -> None:
-        self.root.title("透光浮雕工作室 · Lithophane Studio")
+        self.root.title(T('透光浮雕工作室 · Lithophane Studio'))
         self.root.configure(bg=BG)
         self.root.geometry("1240x920")
         self.root.minsize(1080, 760)
@@ -146,7 +147,15 @@ class LithophaneApp:
                         bordercolor=PANEL, lightcolor=ACCENT, darkcolor=ACCENT)
         style.configure("TCombobox", fieldbackground="#11131a", background=PANEL_ALT,
                         foreground=FG, arrowcolor=FG, bordercolor=LINE,
+                        lightcolor="#11131a", darkcolor="#11131a", gripcount=0,
                         selectbackground=ACCENT, selectforeground="#ffffff")
+        style.map("TCombobox",
+                  fieldbackground=[("readonly", "#11131a"), ("disabled", "#11131a")],
+                  foreground=[("readonly", FG), ("disabled", MUTED)],
+                  selectbackground=[("readonly", "#11131a")],
+                  selectforeground=[("readonly", FG)],
+                  background=[("readonly", PANEL_ALT), ("active", PANEL_ALT)],
+                  arrowcolor=[("readonly", FG), ("active", FG)])
         self.root.option_add("*TCombobox*Listbox.background", "#11131a")
         self.root.option_add("*TCombobox*Listbox.foreground", FG)
         self.root.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
@@ -181,9 +190,9 @@ class LithophaneApp:
         bar.pack_propagate(False)
         self._size_bar = bar
 
-        tk.Label(bar, text="整体尺寸", bg=PANEL_ALT, fg=FG,
+        tk.Label(bar, text=T('整体尺寸'), bg=PANEL_ALT, fg=FG,
                  font=(self.ui_font, 10, "bold")).pack(side="left", padx=(16, 4))
-        tk.Label(bar, text="等比缩放", bg=PANEL_ALT, fg=MUTED,
+        tk.Label(bar, text=T('等比缩放'), bg=PANEL_ALT, fg=MUTED,
                  font=(self.ui_font, 8)).pack(side="left", padx=(0, 12))
 
         lo, hi = size_limits()
@@ -241,9 +250,8 @@ class LithophaneApp:
         base_ratio = aspect_of(self.base_size[0], self.base_size[1])
         matched = abs(cur_ratio - base_ratio) <= 0.01 * max(1.0, base_ratio)
         self.lbl_size_value.configure(
-            text=f"长边 {long_mm:g} mm  ·  模型 {w:g} × {h:g} mm  ·  "
-                 f"比例 {cur_ratio:.2f}:1  ·  "
-                 + ("已按原图比例匹配" if matched else "手动比例(拖滑条回到原图比例)"))
+            text=T('长边 {0:g} mm  ·  模型 {1:g} × {2:g} mm  ·  比例 {3:.2f}:1  ·  ').format(long_mm, w, h, cur_ratio)
+                 + (T('已按原图比例匹配') if matched else T('手动比例(拖滑条回到原图比例)')))
 
     # ----------------------------------------------------------------------------------
     # 顶部工具条
@@ -255,31 +263,31 @@ class LithophaneApp:
 
         left = tk.Frame(bar, bg=PANEL)
         left.pack(side="left", padx=(16, 8), fill="y")
-        tk.Label(left, text="透光浮雕工作室", bg=PANEL, fg=FG,
+        tk.Label(left, text=T('透光浮雕工作室'), bg=PANEL, fg=FG,
                  font=(self.ui_font, 15, "bold")).pack(anchor="w", pady=(10, 0))
-        tk.Label(left, text="Lithophane Studio · 图片 → 3MF", bg=PANEL, fg=MUTED,
+        tk.Label(left, text=T('Lithophane Studio · 图片 → 3MF'), bg=PANEL, fg=MUTED,
                  font=(self.ui_font, 8)).pack(anchor="w")
 
         right = tk.Frame(bar, bg=PANEL)
         right.pack(side="right", padx=16, pady=12)
 
-        self.btn_load = self._btn(right, "📂  载入图片", self.load_image, padx=14)
+        self.btn_load = self._btn(right, T('📂  载入图片'), self.load_image, padx=14)
         self.btn_load.pack(side="left", padx=4)
 
-        self.btn_crop = self._btn(right, "✂  选区（局部放大）", self.open_crop_editor,
+        self.btn_crop = self._btn(right, T('✂  选区（局部放大）'), self.open_crop_editor,
                                   bg="#3a3f4d", padx=14)
         self.btn_crop.pack(side="left", padx=4)
 
-        self.btn_reset = self._btn(right, "⟲  还原所有设置", self.reset_all,
+        self.btn_reset = self._btn(right, T('⟲  还原所有设置'), self.reset_all,
                                    bg="#3a3f4d", padx=14)
         self.btn_reset.pack(side="left", padx=4)
 
-        self.btn_best = self._btn(right, "★  一键匹配最佳设置", self.auto_best,
+        self.btn_best = self._btn(right, T('★  一键匹配最佳设置'), self.auto_best,
                                   bg="#2b6cb0", padx=14, bold=True)
         self.btn_best.pack(side="left", padx=4)
 
         # 红色高级按钮
-        self.btn_advanced = self._btn(right, "🔴  高级选项 ▾", self.toggle_advanced,
+        self.btn_advanced = self._btn(right, T('🔴  高级选项 ▾'), self.toggle_advanced,
                                       bg=RED, fg="#ffffff", padx=16, bold=True)
         self.btn_advanced.pack(side="left", padx=(10, 0))
 
@@ -307,7 +315,7 @@ class LithophaneApp:
     def open_crop_editor(self) -> CropEditor | None:
         """打开选区窗口: 在图上拖一块区域, 只把这块做成浮雕。"""
         if self.lum is None:
-            messagebox.showinfo("还没有图片", "请先点「载入图片」选择一张图片。")
+            messagebox.showinfo(T('还没有图片'), T('请先点「载入图片」选择一张图片。'))
             return None
         if self.crop_editor is not None and self.crop_editor.alive:
             self.crop_editor.win.lift()
@@ -317,7 +325,7 @@ class LithophaneApp:
             return None
         self.crop_editor = CropEditor(self.root, src, self.crop, self.apply_crop,
                                       font=self.ui_font)
-        self._set_status("选区窗口已打开: 在图上拖出一个框, 点「确定」只把这块做成浮雕。")
+        self._set_status(T('选区窗口已打开: 在图上拖出一个框, 点「确定」只把这块做成浮雕。'))
         return self.crop_editor
 
     def apply_crop(self, crop) -> None:
@@ -337,16 +345,16 @@ class LithophaneApp:
         self.params = params.copy(width_mm=self.base_size[0], height_mm=self.base_size[1])
         self._refresh_widgets()
         self._update_crop_button()
-        self._set_status("已应用选区: " + describe_crop(self.crop, img_w, img_h) +
-                         f"  ·  模型尺寸 {self.base_size[0]:g}×{self.base_size[1]:g} mm")
+        self._set_status(T('已应用选区: ') + describe_crop(self.crop, img_w, img_h) +
+                         T('  ·  模型尺寸 {0:g}×{1:g} mm').format(self.base_size[0], self.base_size[1]))
         self._schedule_preview()
 
     def _update_crop_button(self) -> None:
         if crop_is_full(self.crop):
-            self.btn_crop.configure(text="✂  选区（局部放大）")
+            self.btn_crop.configure(text=T('✂  选区（局部放大）'))
         else:
             x, y, w, h = normalize_crop(self.crop)
-            self.btn_crop.configure(text=f"✂  选区 {w * 100:.0f}%×{h * 100:.0f}%")
+            self.btn_crop.configure(text=T('✂  选区 {0:.0f}%×{1:.0f}%').format(w * 100, h * 100))
 
     # ----------------------------------------------------------------------------------
     # 主体
@@ -365,9 +373,9 @@ class LithophaneApp:
 
         header = tk.Frame(wrap, bg=BG)
         header.pack(fill="x")
-        tk.Label(header, text="参数设置", bg=BG, fg=FG,
+        tk.Label(header, text=T('参数设置'), bg=BG, fg=FG,
                  font=(self.ui_font, 11, "bold")).pack(side="left")
-        self.lbl_advanced_state = tk.Label(header, text="高级参数已隐藏", bg=BG, fg=MUTED,
+        self.lbl_advanced_state = tk.Label(header, text=T('高级参数已隐藏'), bg=BG, fg=MUTED,
                                            font=(self.ui_font, 8))
         self.lbl_advanced_state.pack(side="right")
 
@@ -402,7 +410,7 @@ class LithophaneApp:
         inner.bind("<MouseWheel>", _wheel)
 
         # 基础参数
-        self._section(inner, "基础参数")
+        self._section(inner, T('基础参数'))
         for spec in PARAM_SPECS:
             if not spec.get("advanced"):
                 self._make_row(inner, spec, advanced=False)
@@ -410,9 +418,9 @@ class LithophaneApp:
         # 高级参数(默认不 pack)
         self.adv_header = tk.Frame(inner, bg=BG)
         tk.Frame(self.adv_header, bg=RED, height=2).pack(fill="x", pady=(14, 6))
-        tk.Label(self.adv_header, text="🔴 高级参数", bg=BG, fg=RED,
+        tk.Label(self.adv_header, text=T('🔴 高级参数'), bg=BG, fg=RED,
                  font=(self.ui_font, 10, "bold")).pack(anchor="w")
-        tk.Label(self.adv_header, text="改动这些参数会直接影响打印效果与文件体积",
+        tk.Label(self.adv_header, text=T('改动这些参数会直接影响打印效果与文件体积'),
                  bg=BG, fg=MUTED, font=(self.ui_font, 8)).pack(anchor="w")
         self._advanced_rows.append(self.adv_header)
 
@@ -440,14 +448,14 @@ class LithophaneApp:
         if not advanced:
             row.pack(fill="x", pady=(6, 0))   # 高级参数先不显示, 等点红色按钮再 pack
 
-        label = tk.Label(row, text=spec["label"], bg=BG, fg=FG,
+        label = tk.Label(row, text=T(spec["label"]), bg=BG, fg=FG,
                          font=(self.ui_font, 9), anchor="w")
         label.pack(anchor="w")
 
         hint = self._hint_text(spec)
         if hint:
             tk.Label(row, text=hint, bg=BG, fg=MUTED, font=(self.ui_font, 8),
-                     anchor="w").pack(anchor="w")
+                     anchor="w", justify="left", wraplength=366).pack(anchor="w")
 
         line = tk.Frame(row, bg=BG)
         line.pack(fill="x", pady=(2, 0))
@@ -473,7 +481,7 @@ class LithophaneApp:
         elif kind == "bool":
             bvar = tk.BooleanVar(value=bool(getattr(self.params, key)))
             self._bools[key] = bvar
-            chk = tk.Checkbutton(line, text="开启", variable=bvar, bg=BG, fg=FG,
+            chk = tk.Checkbutton(line, text=T('开启'), variable=bvar, bg=BG, fg=FG,
                                  activebackground=BG, activeforeground=FG,
                                  selectcolor="#11131a", font=(self.ui_font, 9),
                                  command=lambda k=key: self._on_change(k))
@@ -481,7 +489,7 @@ class LithophaneApp:
         elif kind == "choice":
             cvar = tk.StringVar(value=getattr(self.params, key))
             self._choices[key] = cvar
-            labels = [text for _v, text in spec["choices"]]
+            labels = [T(text) for _v, text in spec["choices"]]
             combo = ttk.Combobox(line, values=labels, state="readonly",
                                  font=(self.ui_font, 9), width=22)
             combo.current([v for v, _t in spec["choices"]].index(cvar.get()))
@@ -503,15 +511,15 @@ class LithophaneApp:
 
     def _hint_text(self, spec: dict) -> str:
         kind = spec["kind"]
-        unit = spec.get("unit", "")
+        unit = T(spec.get("unit", ""))
         if kind in ("float", "int"):
             lo, hi = spec["min"], spec["max"]
-            rng = f"可调范围 {lo:g} ~ {hi:g} {unit}".strip()
+            rng = T('可调范围 {0:g} ~ {1:g} {2}').format(lo, hi, unit).strip()
         elif kind == "choice":
-            rng = " / ".join(text for _v, text in spec["choices"])
+            rng = " / ".join(T(text) for _v, text in spec["choices"])
         else:
-            rng = spec.get("help", "")
-        help_text = spec.get("help", "")
+            rng = T(spec.get("help", ""))
+        help_text = T(spec.get("help", ""))
         if help_text and kind in ("float", "int"):
             return f"{rng} · {help_text}"
         return rng
@@ -526,18 +534,18 @@ class LithophaneApp:
         head = tk.Frame(wrap, bg=BG)
         head.pack(fill="x")
 
-        tk.Label(head, text="预览模式", bg=BG, fg=FG,
+        tk.Label(head, text=T('预览模式'), bg=BG, fg=FG,
                  font=(self.ui_font, 10, "bold")).pack(side="left", padx=(0, 8))
 
         self.mode_buttons: dict[str, tk.Button] = {}
-        labels = [("solid", "🧊 立体"), ("flat", "▦ 平面"), ("backlight", "💡 背光")]
+        labels = [("solid", T('🧊 立体')), ("flat", T('▦ 平面')), ("backlight", T('💡 背光'))]
         for mode, text in labels:
             btn = self._btn(head, text, lambda m=mode: self.set_preview_mode(m),
                             bg=PANEL_ALT, padx=14, pady=5)
             btn.pack(side="left", padx=3)
             self.mode_buttons[mode] = btn
 
-        self.lbl_hint = tk.Label(head, text="左键拖动旋转 · 滚轮缩放 · 双击复位",
+        self.lbl_hint = tk.Label(head, text=T('左键拖动旋转 · 滚轮缩放 · 双击复位'),
                                  bg=BG, fg=MUTED, font=(self.ui_font, 8))
         self.lbl_hint.pack(side="left", padx=(6, 0))
         self.lbl_preview_status = tk.Label(head, text="", bg=BG, fg=MUTED,
@@ -548,7 +556,7 @@ class LithophaneApp:
                           highlightbackground=LINE)
         holder.pack(fill="both", expand=True, pady=(8, 6))
         self.preview_label = tk.Label(holder, bg="#0b0c10", fg=MUTED,
-                                      text="预览区\n\n载入图片后这里会显示效果",
+                                      text=T('预览区\n\n载入图片后这里会显示效果'),
                                       font=(self.ui_font, 11))
         self.preview_label.pack(fill="both", expand=True, padx=4, pady=4)
         # 预览交互: 左键拖动 / 滚轮缩放 / 双击复位
@@ -566,9 +574,9 @@ class LithophaneApp:
 
         btns = tk.Frame(info, bg=BG)
         btns.pack(side="right")
-        self._btn(btns, "保存预览图", self.save_preview, bg=PANEL_ALT,
+        self._btn(btns, T('保存预览图'), self.save_preview, bg=PANEL_ALT,
                   padx=10, pady=4).pack(side="right")
-        self._btn(btns, "⟲ 重置视角", self.reset_view, bg=PANEL_ALT,
+        self._btn(btns, T('⟲ 重置视角'), self.reset_view, bg=PANEL_ALT,
                   padx=10, pady=4).pack(side="right", padx=(0, 6))
 
     # ----------------------------------------------------------------------------------
@@ -579,7 +587,7 @@ class LithophaneApp:
         bar.pack(side="bottom", fill="x")
         bar.pack_propagate(False)
 
-        self.btn_generate = self._btn(bar, "🖨  生成 3MF 文件", self.generate_3mf,
+        self.btn_generate = self._btn(bar, T('🖨  生成 3MF 文件'), self.generate_3mf,
                                       bg=GREEN, fg="#ffffff", padx=20, pady=8,
                                       font_size=11, bold=True)
         self.btn_generate.pack(side="left", padx=16, pady=12)
@@ -587,7 +595,7 @@ class LithophaneApp:
         self.progress = ttk.Progressbar(bar, mode="indeterminate", length=160)
         self.progress.pack(side="left", padx=(0, 12))
 
-        self.lbl_status = tk.Label(bar, text="就绪", bg=PANEL, fg=FG, anchor="w",
+        self.lbl_status = tk.Label(bar, text=T('就绪'), bg=PANEL, fg=FG, anchor="w",
                                    font=(self.ui_font, 9))
         self.lbl_status.pack(side="left", fill="x", expand=True)
 
@@ -654,9 +662,9 @@ class LithophaneApp:
         # 圆形模式下高度由直径决定, 置灰避免误解
         self._set_row_state("height_mm", enabled=(mode != "circular"))
         if not self.advanced_visible:
-            self.lbl_advanced_state.configure(text="高级参数已隐藏")
+            self.lbl_advanced_state.configure(text=T('高级参数已隐藏'))
         else:
-            self.lbl_advanced_state.configure(text="高级参数已展开")
+            self.lbl_advanced_state.configure(text=T('高级参数已展开'))
 
     def _set_row_state(self, key: str, enabled: bool) -> None:
         row = getattr(self, "_row_map", {}).get(key)
@@ -755,18 +763,18 @@ class LithophaneApp:
             self.base_size = auto_fit_size(self.lum.shape[1], self.lum.shape[0], self.params)
             self.params = self.params.copy(width_mm=self.base_size[0],
                                            height_mm=self.base_size[1], fit_mode="contain")
-            note = (f"尺寸已按原图比例重置为 {self.base_size[0]:g}×{self.base_size[1]:g} mm。")
+            note = (T('尺寸已按原图比例重置为 {0:g}×{1:g} mm。').format(self.base_size[0], self.base_size[1]))
         else:
             self.base_size = (self.params.width_mm, self.params.height_mm)
             note = ""
         self._refresh_widgets()
-        self._set_status("已还原所有设置为默认值。" + note)
+        self._set_status(T('已还原所有设置为默认值。') + note)
         self._schedule_preview()
 
     def auto_best(self) -> None:
         """一键匹配最佳设置。"""
         if self.lum is None:
-            messagebox.showinfo("还没有图片", "请先点「载入图片」选择一张图片。")
+            messagebox.showinfo(T('还没有图片'), T('请先点「载入图片」选择一张图片。'))
             return
         from . import image_ops
         # 有选区时按选中的那一块来判断(否则会被画面外的内容带偏)
@@ -774,15 +782,14 @@ class LithophaneApp:
         new_params, reasons = best_fit_params(stats, base=self.current_params())
         self.params = new_params
         if not crop_is_full(self.crop):
-            reasons.insert(0, "已按选区(局部)统计画面特征, 而不是整张图。")
+            reasons.insert(0, T('已按选区(局部)统计画面特征, 而不是整张图。'))
         self._refresh_widgets()
         self._schedule_preview()
-        self._set_status("已应用最佳设置。")
+        self._set_status(T('已应用最佳设置。'))
         messagebox.showinfo(
-            "一键匹配最佳设置",
-            "已根据这张图片自动配置:\n\n" + "\n".join(f"· {r}" for r in reasons) +
-            f"\n\n图片: {stats['width']}×{stats['height']}px, "
-            f"平均亮度 {stats['mean']:.2f}, 对比度 {stats['std']:.2f}")
+            T('一键匹配最佳设置'),
+            T('已根据这张图片自动配置:\n\n') + "\n".join(f"· {r}" for r in reasons) +
+            T('\n\n图片: {0}×{1}px, 平均亮度 {2:.2f}, 对比度 {3:.2f}').format(stats['width'], stats['height'], stats['mean'], stats['std']))
 
     def toggle_advanced(self) -> None:
         """红色高级按钮: 展开 / 收起高级参数。"""
@@ -790,13 +797,13 @@ class LithophaneApp:
         if self.advanced_visible:
             for row in self._advanced_rows:
                 row.pack(fill="x")
-            self.btn_advanced.configure(text="🔴  高级选项 ▴")
-            self._set_status("高级参数已展开, 可调曲面半径、中心孔、精度、压缩等。")
+            self.btn_advanced.configure(text=T('🔴  高级选项 ▴'))
+            self._set_status(T('高级参数已展开, 可调曲面半径、中心孔、精度、压缩等。'))
         else:
             for row in self._advanced_rows:
                 row.pack_forget()
-            self.btn_advanced.configure(text="🔴  高级选项 ▾")
-            self._set_status("高级参数已收起。")
+            self.btn_advanced.configure(text=T('🔴  高级选项 ▾'))
+            self._set_status(T('高级参数已收起。'))
         self._apply_visibility()
         self.root.after(20, lambda: self._param_canvas.configure(
             scrollregion=self._param_canvas.bbox("all")))
@@ -807,9 +814,9 @@ class LithophaneApp:
     def load_image(self, path: str | None = None) -> None:
         if path is None:
             path = filedialog.askopenfilename(
-                title="选择图片",
-                filetypes=[("图片", "*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff *.gif"),
-                           ("所有文件", "*.*")])
+                title=T('选择图片'),
+                filetypes=[(T('图片'), "*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff *.gif"),
+                           (T('所有文件'), "*.*")])
             if not path:
                 return
         from . import image_ops
@@ -817,10 +824,10 @@ class LithophaneApp:
             lum = image_ops.load_luminance(path)
         except Exception as exc:  # noqa: BLE001
             self._log_error("gui.load_image", exc)
-            messagebox.showerror("打开失败", f"无法读取这张图片:\n{exc}")
+            messagebox.showerror(T('打开失败'), T('无法读取这张图片:\n{0}').format(exc))
             return
         if lum.size == 0 or lum.shape[0] < 2 or lum.shape[1] < 2:
-            messagebox.showerror("图片太小", "图片尺寸过小, 无法生成浮雕。")
+            messagebox.showerror(T('图片太小'), T('图片尺寸过小, 无法生成浮雕。'))
             return
         self.lum = lum
         self.image_path = os.path.abspath(path)
@@ -834,24 +841,21 @@ class LithophaneApp:
                                   fit_mode="contain")
         self._refresh_widgets()
         self._update_crop_button()
-        self._set_status(f"已载入: {os.path.basename(path)}  ({lum.shape[1]}×{lum.shape[0]})  "
-                         f"·  已按原图比例自动匹配尺寸 "
-                         f"{self.base_size[0]:g}×{self.base_size[1]:g} mm  "
-                         f"·  需要局部放大就点「✂ 选区」")
+        self._set_status(T('已载入: {0}  ({1}×{2})  ·  已按原图比例自动匹配尺寸 {3:g}×{4:g} mm  ·  需要局部放大就点「✂ 选区」').format(os.path.basename(path), lum.shape[1], lum.shape[0], self.base_size[0], self.base_size[1]))
         self._schedule_preview()
 
     def save_preview(self) -> None:
         if self._last_preview_img is None:
-            messagebox.showinfo("暂无预览", "先生成预览再保存。")
+            messagebox.showinfo(T('暂无预览'), T('先生成预览再保存。'))
             return
         path = filedialog.asksaveasfilename(
-            title="保存预览图", defaultextension=".png",
+            title=T('保存预览图'), defaultextension=".png",
             initialfile=f"preview_{self.preview_mode}.png",
-            filetypes=[("PNG 图片", "*.png")])
+            filetypes=[(T('PNG 图片'), "*.png")])
         if not path:
             return
         self._last_preview_img.save(path)
-        self._set_status(f"预览图已保存: {path}")
+        self._set_status(T('预览图已保存: {0}').format(path))
 
     def set_preview_mode(self, mode: str) -> None:
         self.preview_mode = mode
@@ -859,9 +863,9 @@ class LithophaneApp:
             btn.configure(bg=ACCENT if m == mode else PANEL_ALT)
         self.view["panX"] = 0.0
         self.view["panY"] = 0.0
-        self.lbl_hint.configure(text="左键拖动旋转 · 滚轮缩放 · 双击复位"
+        self.lbl_hint.configure(text=T('左键拖动旋转 · 滚轮缩放 · 双击复位')
                                 if mode == "solid" else
-                                "左键拖动平移 · 滚轮缩放 · 双击复位")
+                                T('左键拖动平移 · 滚轮缩放 · 双击复位'))
         self._schedule_preview(immediate=True)
 
     # -- 预览视角交互 ------------------------------------------------------------
@@ -939,7 +943,7 @@ class LithophaneApp:
         lum = self.lum
         crop = self.crop                 # 预览只看选中的这一块
         view = dict(self.view)
-        self.lbl_preview_status.configure(text="渲染中…")
+        self.lbl_preview_status.configure(text=T('渲染中…'))
         threading.Thread(target=self._preview_worker,
                          args=(token, lum, params, mode, view, fast, crop),
                          daemon=True).start()
@@ -960,7 +964,7 @@ class LithophaneApp:
     # ----------------------------------------------------------------------------------
     def generate_3mf(self) -> None:
         if self.lum is None:
-            messagebox.showinfo("还没有图片", "请先点「载入图片」选择一张图片。")
+            messagebox.showinfo(T('还没有图片'), T('请先点「载入图片」选择一张图片。'))
             return
         if self.busy:
             return
@@ -968,11 +972,11 @@ class LithophaneApp:
         if self.image_path:
             base = os.path.splitext(os.path.basename(self.image_path))[0] + "_lithophane"
         path = filedialog.asksaveasfilename(
-            title="保存 3MF", defaultextension=".3mf", initialfile=base + ".3mf",
-            filetypes=[("3MF 模型", "*.3mf")])
+            title=T('保存 3MF'), defaultextension=".3mf", initialfile=base + ".3mf",
+            filetypes=[(T('3MF 模型'), "*.3mf")])
         if not path:
             return
-        self._set_busy(True, "正在生成 3MF …")
+        self._set_busy(True, T('正在生成 3MF …'))
         params = self.current_params()
         lum = self.lum
         crop = self.crop
@@ -1019,8 +1023,8 @@ class LithophaneApp:
         elif kind == "preview_error":
             if msg[1] == self._preview_token:
                 self._preview_pending = False
-                self.lbl_preview_status.configure(text="预览失败")
-                self._update_info(f"预览失败: {msg[2]}")
+                self.lbl_preview_status.configure(text=T('预览失败'))
+                self._update_info(T('预览失败: {0}').format(msg[2]))
         elif kind == "export_done":
             _, path, rep, val, result, secs = msg
             self._last_result = result
@@ -1028,26 +1032,20 @@ class LithophaneApp:
             self._update_info_from_result(result)
             size_mb = rep["bytes"] / 1048576.0
             if val["ok"] and rep["ok"]:
-                self._set_status(f"✅ 已生成 {os.path.basename(path)}  "
-                                 f"{size_mb:.2f} MB / {rep['tris']:,} 三角面 / {secs:.1f}s")
+                self._set_status(T('✅ 已生成 {0}  {1:.2f} MB / {2:,} 三角面 / {3:.1f}s').format(os.path.basename(path), size_mb, rep['tris'], secs))
                 notes = list(result.warnings)
-                extra = ("\n\n提示:\n" + "\n".join(f"· {w}" for w in notes)) if notes else ""
+                extra = (T('\n\n提示:\n') + "\n".join(f"· {w}" for w in notes)) if notes else ""
                 messagebox.showinfo(
-                    "生成完成",
-                    f"文件已保存:\n{path}\n\n"
-                    f"体积: {size_mb:.2f} MB (原始 XML {rep['xml_bytes'] / 1048576.0:.2f} MB)\n"
-                    f"三角面: {rep['tris']:,}\n"
-                    f"顶点: {rep['verts']:,}\n"
-                    f"耗时: {secs:.1f}s\n"
-                    f"3MF 结构自检: 通过 ✅{extra}")
+                    T('生成完成'),
+                    T('文件已保存:\n{0}\n\n体积: {1:.2f} MB (原始 XML {2:.2f} MB)\n三角面: {3:,}\n顶点: {4:,}\n耗时: {5:.1f}s\n3MF 结构自检: 通过 ✅{6}').format(path, size_mb, rep['xml_bytes'] / 1048576.0, rep['tris'], rep['verts'], secs, extra))
             else:
                 issues = list(val["issues"]) + list(rep.get("issues", []))
-                self._set_status("⚠️ 生成完成, 但自检发现问题, 详见 debug/errors.jsonl")
-                messagebox.showwarning("自检发现问题", "\n".join(issues[:10]))
+                self._set_status(T('⚠️ 生成完成, 但自检发现问题, 详见 debug/errors.jsonl'))
+                messagebox.showwarning(T('自检发现问题'), "\n".join(issues[:10]))
         elif kind == "export_error":
             self._set_busy(False, "")
-            self._set_status("❌ 生成失败, 详情见 debug/errors.jsonl")
-            messagebox.showerror("生成失败", msg[1])
+            self._set_status(T('❌ 生成失败, 详情见 debug/errors.jsonl'))
+            messagebox.showerror(T('生成失败'), msg[1])
 
     # ----------------------------------------------------------------------------------
     # 杂项
@@ -1055,25 +1053,20 @@ class LithophaneApp:
     def _update_info_for(self, params: Params, mode: str) -> None:
         if self.lum is None:
             return
-        label = pipeline.PREVIEW_LABELS.get(mode, mode)
-        mode_text = dict(SPEC_BY_KEY["output_mode"]["choices"]).get(params.output_mode,
-                                                                   params.output_mode)
+        label = T(pipeline.PREVIEW_LABELS.get(mode, mode))
+        mode_text = T(dict(SPEC_BY_KEY["output_mode"]["choices"]).get(params.output_mode,
+                                                                     params.output_mode))
         crop_text = ("" if crop_is_full(self.crop) else
                      "   |   " + describe_crop(self.crop, self.lum.shape[1], self.lum.shape[0]))
         self._update_info(
-            f"预览: {label}   |   成型: {mode_text}"
-            f"   |   尺寸: {params.width_mm:g}×{params.height_mm:g} mm   |   "
-            f"厚度: {params.min_thickness:g}~{params.max_thickness:g} mm   |   "
-            f"细节: {params.px_per_mm:g} px/mm{crop_text}")
+            T('预览: {0}   |   成型: {1}   |   尺寸: {2:g}×{3:g} mm   |   厚度: {4:g}~{5:g} mm   |   细节: {6:g} px/mm{7}').format(label, mode_text, params.width_mm, params.height_mm, params.min_thickness, params.max_thickness, params.px_per_mm, crop_text))
 
     def _update_info_from_result(self, result) -> None:
         st = result.stats()
         if result.warnings:
-            self._set_status("提示: " + "；".join(result.warnings))
+            self._set_status(T('提示: ') + T('；').join(result.warnings))
         self._update_info(
-            f"成型: {st['mode']}  |  网格: {st['grid'][0]}×{st['grid'][1]}  |  "
-            f"三角面: {st['tris']:,}  |  外形: {st['size_x']:.1f}×{st['size_y']:.1f}×{st['size_z']:.1f} mm  |  "
-            f"厚度: {st['thickness_mm'][0]}~{st['thickness_mm'][1]} mm")
+            T('成型: {0}  |  网格: {1}×{2}  |  三角面: {3:,}  |  外形: {4:.1f}×{5:.1f}×{6:.1f} mm  |  厚度: {7}~{8} mm').format(st['mode'], st['grid'][0], st['grid'][1], st['tris'], st['size_x'], st['size_y'], st['size_z'], st['thickness_mm'][0], st['thickness_mm'][1]))
 
     def _update_info(self, text: str) -> None:
         self.lbl_info.configure(text=text)
@@ -1102,10 +1095,10 @@ class LithophaneApp:
         detail = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
         if errlog is not None:
             errlog.log_error("tk.callback", exc_value, note="Tkinter 回调异常")
-        self._set_status(f"❌ 界面异常: {exc_value} (已记录到 debug/errors.jsonl)")
+        self._set_status(T('❌ 界面异常: {0} (已记录到 debug/errors.jsonl)').format(exc_value))
         try:
-            messagebox.showerror("程序内部错误",
-                                 f"{exc_value}\n\n已记录到 debug/errors.jsonl, 可据此排查。")
+            messagebox.showerror(T('程序内部错误'),
+                                 T('{0}\n\n已记录到 debug/errors.jsonl, 可据此排查。').format(exc_value))
         except tk.TclError:
             pass
 

@@ -12,13 +12,14 @@ from PIL import Image
 from . import image_ops, preview as preview_mod, threemf
 from . import params as params_mod
 from .geometry import GridPlan, Mesh, build_mesh, mesh_issues, plan_grid
+from .i18n import T
 from .params import SPEC_BY_KEY, Params, normalize_params, validate_params
 
 __all__ = ["BuildResult", "prepare", "export_3mf", "render_preview", "generate",
            "PREVIEW_MODES", "PREVIEW_LABELS"]
 
 PREVIEW_MODES = ("solid", "flat", "backlight")
-PREVIEW_LABELS = {"solid": "立体", "flat": "平面", "backlight": "背光"}
+PREVIEW_LABELS = {"solid": T('立体'), "flat": T('平面'), "backlight": T('背光')}
 
 # 预览质量 -> 预览用的厚度场分辨率(越高越细腻, 浮雕像 MakerWorld 那样是连续曲面)
 _QUALITY_2D = {"low": 640, "medium": 1024, "high": 1536}
@@ -95,8 +96,7 @@ def prepare(lum: np.ndarray, params: Params, cap: int | None = None,
         img_ppm = max(lum_arr.shape) / max(1e-6, max(p.width_mm, p.height_mm))
         if img_ppm > p.px_per_mm * 1.8 and p.px_per_mm < 6.0:
             warnings.append(
-                f"原图分辨率约 {img_ppm:.1f} 点/mm, 高于当前细节密度 {p.px_per_mm:g} 点/mm, "
-                f"细线条可能丢失(建议提到 {min(6, math.ceil(img_ppm)):d} 左右, 或用「一键匹配最佳设置」)。")
+                T('原图分辨率约 {0:.1f} 点/mm, 高于当前细节密度 {1:g} 点/mm, 细线条可能丢失(建议提到 {2:d} 左右, 或用「一键匹配最佳设置」)。').format(img_ppm, p.px_per_mm, min(6, math.ceil(img_ppm))))
         # 图片比例和模型比例不一致时, 无论怎么适配都会"裁掉画面"或者"留下空白边"
         if p.fit_mode in ("contain", "cover"):
             mismatch = params_mod.aspect_mismatch(lum_arr.shape[1], lum_arr.shape[0],
@@ -104,16 +104,17 @@ def prepare(lum: np.ndarray, params: Params, cap: int | None = None,
             if mismatch > 0.02:
                 img_a = params_mod.aspect_of(lum_arr.shape[1], lum_arr.shape[0])
                 model_a = params_mod.aspect_of(p.width_mm, p.height_mm)
-                how = (f"「裁剪填满」会裁掉约 {mismatch * 100:.0f}% 的画面"
+                how = (T('「裁剪填满」会裁掉约 {0:.0f}% 的画面').format(mismatch * 100)
                        if p.fit_mode == "cover" else
-                       f"「完整适应」会留下约 {mismatch * 100:.0f}% 的空白边")
+                       T('「完整适应」会留下约 {0:.0f}% 的空白边').format(mismatch * 100))
                 warnings.append(
-                    f"原图比例 {img_a:.2f}:1 与模型比例 {model_a:.2f}:1 不一致, {how}; "
-                    f"重新载入图片会自动匹配尺寸, 或手动把宽/高调成 {img_a:.2f}:1。")
+                    T('原图比例 {0:.2f}:1 与模型比例 {1:.2f}:1 不一致, {2}; 重新载入图片会自动匹配尺寸, 或手动把宽/高调成 {3:.2f}:1。').format(img_a, model_a, how, img_a))
     result = BuildResult(params=p, plan=plan, texture=texture, thickness=thickness,
                          mesh=mesh, warnings=warnings)
     if mesh is not None:
-        issues = [i for i in mesh_issues(mesh) if "退化" not in i]  # 退化面在 3MF 里允许存在但会被记录
+        # 退化面在 3MF 里允许存在, 但会被记录; 中英文提示都要能过滤掉(见 i18n_en.json)
+        issues = [i for i in mesh_issues(mesh)
+                  if "退化" not in i and "degenerate" not in i.lower()]
         result.warnings.extend(issues)
     return result
 
@@ -129,9 +130,9 @@ def _collect_warnings(raw: Params, normalized: Params,
         fixed = [k for k in raw.as_dict()
                  if getattr(raw, k) != getattr(normalized, k)]
         if fixed:
-            readable = "、".join(SPEC_BY_KEY[k]["label"] for k in fixed
-                                 if k in SPEC_BY_KEY)
-            note = f"参数已自动修正为合法值: {readable}"
+            readable = T('、').join(T(SPEC_BY_KEY[k]["label"]) for k in fixed
+                                    if k in SPEC_BY_KEY)
+            note = T('参数已自动修正为合法值: {0}').format(readable)
             if note not in messages:
                 messages.append(note)
     return messages
@@ -147,7 +148,7 @@ def load_image_luminance(source) -> np.ndarray:
 # --------------------------------------------------------------------------------------
 def export_3mf(result: BuildResult, out_path: str) -> dict:
     if result.mesh is None:
-        raise ValueError("该 BuildResult 没有网格, 请用 need_mesh=True 重新构建")
+        raise ValueError(T('该 BuildResult 没有网格, 请用 need_mesh=True 重新构建'))
     p = result.params
     report = threemf.write_3mf(
         out_path, result.mesh, title=p.title, author=p.author,
@@ -163,7 +164,7 @@ def render_preview(result: BuildResult, mode: str, lum: np.ndarray | None = None
                    size: int = 560, view: dict | None = None) -> Image.Image:
     """渲染单个预览。mode ∈ {solid, flat, backlight}。view 支持 {yaw,pitch,zoom,panX,panY}。"""
     if mode not in PREVIEW_MODES:
-        raise ValueError(f"未知预览模式: {mode!r}")
+        raise ValueError(T('未知预览模式: {0!r}').format(mode))
     if mode == "solid":
         return preview_mod.render_relief(result.thickness, result.plan,
                                          size=size, view=view)

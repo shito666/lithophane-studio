@@ -18,6 +18,7 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
+from .i18n import T
 from .params import crop_rect_px, describe_crop, normalize_crop
 
 __all__ = ["CropEditor", "RATIOS"]
@@ -33,7 +34,7 @@ GREEN = "#2e9e5b"
 
 #: 比例预设: (按钮文字, 宽/高 或 None=自由)
 RATIOS: tuple[tuple[str, float | None], ...] = (
-    ("自由", None), ("1:1", 1.0), ("4:3", 4 / 3), ("3:2", 1.5), ("16:9", 16 / 9),
+    (T('自由'), None), ("1:1", 1.0), ("4:3", 4 / 3), ("3:2", 1.5), ("16:9", 16 / 9),
 )
 
 
@@ -67,7 +68,7 @@ class CropEditor:
         self.set_rect_px(crop_rect_px(self.img_w, self.img_h, crop))
 
         self.win = tk.Toplevel(parent)
-        self.win.title("选择浮雕区域 · 局部放大")
+        self.win.title(T('选择浮雕区域 · 局部放大'))
         self.win.configure(bg=BG)
         self.win.protocol("WM_DELETE_WINDOW", self.cancel)
         self._build()
@@ -79,22 +80,23 @@ class CropEditor:
     def _build(self) -> None:
         head = tk.Frame(self.win, bg=PANEL)
         head.pack(fill="x")
-        tk.Label(head, text="✂  选择浮雕区域", bg=PANEL, fg=FG,
+        tk.Label(head, text=T('✂  选择浮雕区域'), bg=PANEL, fg=FG,
                  font=(self.font, 11, "bold")).pack(side="left", padx=(14, 6), pady=8)
-        tk.Label(head, text="在图上拖出想要的局部 → 只把这一块做成浮雕（其余部分不要）",
+        tk.Label(head, text=T('在图上拖出想要的局部 → 只把这一块做成浮雕（其余部分不要）'),
                  bg=PANEL, fg=MUTED, font=(self.font, 8)).pack(side="left")
 
         bar = tk.Frame(self.win, bg=PANEL_ALT)
         bar.pack(fill="x")
-        tk.Label(bar, text="比例", bg=PANEL_ALT, fg=FG,
+        tk.Label(bar, text=T('比例'), bg=PANEL_ALT, fg=FG,
                  font=(self.font, 9, "bold")).pack(side="left", padx=(14, 6), pady=6)
         self._ratio_buttons: dict[str, tk.Button] = {}
         for text, value in RATIOS:
-            btn = tk.Button(bar, text=text, bg=PANEL_ALT, fg=FG, relief="flat", bd=0,
+            disp = T(text)
+            btn = tk.Button(bar, text=disp, bg=PANEL_ALT, fg=FG, relief="flat", bd=0,
                             padx=10, pady=3, font=(self.font, 9), cursor="hand2",
                             command=lambda v=value: self.apply_ratio(v))
             btn.pack(side="left", padx=2, pady=5)
-            self._ratio_buttons[text] = btn
+            self._ratio_buttons[disp] = btn
 
         self.canvas = tk.Canvas(self.win, width=self.disp_w, height=self.disp_h,
                                 bg="#0b0c10", highlightthickness=1,
@@ -108,19 +110,18 @@ class CropEditor:
         self.lbl_crop = tk.Label(self.win, text="", bg=BG, fg=ACCENT,
                                  font=(self.font, 9, "bold"))
         self.lbl_crop.pack(anchor="w", padx=14)
-        tk.Label(self.win, text=f"原图 {self.img_w}×{self.img_h}px · "
-                                f"选区越小, 局部放大倍数越高（浮雕就会越大越清晰）",
+        tk.Label(self.win, text=T('原图 {0}×{1}px · 选区越小, 局部放大倍数越高（浮雕就会越大越清晰）').format(self.img_w, self.img_h),
                  bg=BG, fg=MUTED, font=(self.font, 8)).pack(anchor="w", padx=14, pady=(0, 6))
 
         foot = tk.Frame(self.win, bg=PANEL)
         foot.pack(fill="x")
-        tk.Button(foot, text="整张图（自动铺满）", bg="#3a3f4d", fg=FG, relief="flat",
+        tk.Button(foot, text=T('整张图（自动铺满）'), bg="#3a3f4d", fg=FG, relief="flat",
                   bd=0, padx=12, pady=6, font=(self.font, 9), cursor="hand2",
                   command=self.reset_full).pack(side="left", padx=14, pady=10)
-        tk.Button(foot, text="确定（用这块区域）", bg=GREEN, fg="#ffffff", relief="flat",
+        tk.Button(foot, text=T('确定（用这块区域）'), bg=GREEN, fg="#ffffff", relief="flat",
                   bd=0, padx=16, pady=6, font=(self.font, 9, "bold"), cursor="hand2",
                   command=self.confirm).pack(side="right", padx=(6, 14), pady=10)
-        tk.Button(foot, text="取消", bg=PANEL_ALT, fg=FG, relief="flat", bd=0,
+        tk.Button(foot, text=T('取消'), bg=PANEL_ALT, fg=FG, relief="flat", bd=0,
                   padx=14, pady=6, font=(self.font, 9), cursor="hand2",
                   command=self.cancel).pack(side="right", pady=10)
         self.win.lift()
@@ -174,8 +175,8 @@ class CropEditor:
     def _paint_ratios(self) -> None:
         for text, value in RATIOS:
             active = (value == self.ratio)
-            self._ratio_buttons[text].configure(bg=ACCENT if active else PANEL_ALT,
-                                                fg="#ffffff" if active else FG)
+            self._ratio_buttons[T(text)].configure(bg=ACCENT if active else PANEL_ALT,
+                                                   fg="#ffffff" if active else FG)
 
     def reset_full(self) -> None:
         """整张图(自动铺满): 选区 = 整张图片。"""
@@ -275,5 +276,5 @@ class CropEditor:
     def _update_info(self) -> None:
         crop = self.current_crop()
         text = describe_crop(crop, self.img_w, self.img_h)
-        self.lbl_crop.configure(text=("选区 = 整张图（不裁剪）" if text == "整张图"
+        self.lbl_crop.configure(text=(T('选区 = 整张图（不裁剪）') if text == T('整张图')
                                       else text))
